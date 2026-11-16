@@ -1,0 +1,6 @@
+@Borrowly.Api_HostAddress = http://localhost:5195
+
+GET {{Borrowly.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

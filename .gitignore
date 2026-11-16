@@ -22,4 +22,6 @@ appsettings.Development.json
 # IDE and operating system
 .idea/
 .DS_Store
+.vs/
+.vscode/
 Thumbs.db
