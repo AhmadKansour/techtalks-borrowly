@@ -1,0 +1,27 @@
+# React / Vite / Node.js
+node_modules/
+dist/
+coverage/
+*.log
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# ASP.NET Core / .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Local development settings
+appsettings.Development.json
+
+# IDE
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
