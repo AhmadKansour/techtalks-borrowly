@@ -1,27 +1,25 @@
-# React / Vite / Node.js
+# React / Vite
 node_modules/
 dist/
 coverage/
 *.log
 
-# Environment variables
+# Environment files
 .env
 .env.*
 !.env.example
 
-# ASP.NET Core / .NET
+# .NET
 bin/
 obj/
 .vs/
 *.user
 *.suo
 
-# Local development settings
+# Local configuration
 appsettings.Development.json
 
-# IDE
+# IDE and operating system
 .idea/
-
-# Operating system
 .DS_Store
 Thumbs.db
