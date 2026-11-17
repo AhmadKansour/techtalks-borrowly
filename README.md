@@ -10,8 +10,8 @@ The project is being developed by a team of four as part of the *TechTalks C#/.N
 |---|---|
 | Frontend | React + Vite (JavaScript) |
 | Backend | C# / ASP.NET Core Web API (.NET 10) |
-| Database | Microsoft SQL Server (setup pending) |
-| ORM | Entity Framework Core (setup pending) |
+| Database | Microsoft SQL Server |
+| ORM | Entity Framework Core 10  |
 | Version Control | Git + GitHub |
 | Project Management | Jira |
 | Documentation | Notion |
@@ -98,15 +98,36 @@ The port may differ depending on your local configuration. Use the address shown
 
 The WeatherForecast endpoint is starter code and will be replaced as Borrowly development progresses.
 
+
 ## Database Setup
 
-Borrowly will use Microsoft SQL Server with Entity Framework Core.
+Borrowly uses Microsoft SQL Server with Entity Framework Core 10.
 
-Database setup is currently pending. The assigned database developer will coordinate the database schema and EF Core migrations with the backend developer.
+The initial database infrastructure has been configured.
 
-Database credentials and machine-specific connection settings must not be committed to GitHub.
+### Database Configuration
 
-Once database integration is complete, this section will be updated with instructions for creating and configuring a local database.
+- Database name: `BorrowlyDb`
+- Local development server: SQL Server Express (`.\SQLEXPRESS`)
+- Authentication: Windows Authentication
+- ORM: Entity Framework Core 10
+
+### Setup Instructions
+
+Follow the detailed instructions in:
+
+[Database Setup Guide](docs/database/database-setup.md)
+
+The guide explains how to:
+
+- Configure a local SQL Server instance.
+- Create the `BorrowlyDb` database.
+- Configure the backend connection string.
+- Restore .NET tools and dependencies.
+- Run the backend API.
+- Verify database connectivity.
+
+
 
 ## GitHub Collaboration Workflow
 
@@ -153,6 +174,11 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 - ASP.NET Core Web API created and tested
 - Dependencies restored and backend build verified
 - Initial project structure pushed to GitHub
+- SQL Server database infrastructure configured.
+- Entity Framework Core SQL Server integration configured.
+- BorrowlyDb database creation script added.
+- Database connection health endpoint implemented.
+- Database setup documentation added.
 
 **Pending:**
 - SQL Server configuration
