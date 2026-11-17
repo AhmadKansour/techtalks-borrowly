@@ -2,19 +2,19 @@
 
 Borrowly is a web application that allows university students in Lebanon to lend and borrow academic equipment, including calculators, Arduino kits, textbooks, and other study materials.
 
-The project is being developed by a team of four as part of the *TechTalks C#/.NET Internship*.
+The project is being developed by a team of four as part of the _TechTalks C#/.NET Internship_.
 
 ## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Frontend | React + Vite (JavaScript) |
-| Backend | C# / ASP.NET Core Web API (.NET 10) |
-| Database | Microsoft SQL Server |
-| ORM | Entity Framework Core 10  |
-| Version Control | Git + GitHub |
-| Project Management | Jira |
-| Documentation | Notion |
+| Component          | Technology                          |
+| ------------------ | ----------------------------------- |
+| Frontend           | React + Vite (JavaScript)           |
+| Backend            | C# / ASP.NET Core Web API (.NET 10) |
+| Database           | Microsoft SQL Server                |
+| ORM                | Entity Framework Core 10            |
+| Version Control    | Git + GitHub                        |
+| Project Management | Jira                                |
+| Documentation      | Notion                              |
 
 ## Project Structure
 
@@ -98,7 +98,6 @@ The port may differ depending on your local configuration. Use the address shown
 
 The WeatherForecast endpoint is starter code and will be replaced as Borrowly development progresses.
 
-
 ## Database Setup
 
 Borrowly uses Microsoft SQL Server with Entity Framework Core 10.
@@ -127,7 +126,79 @@ The guide explains how to:
 - Run the backend API.
 - Verify database connectivity.
 
+## Running with Docker
 
+Borrowly can also be run using Docker Compose. This option starts the frontend, backend, and SQL Server database together.
+
+### Prerequisites
+
+- Docker Desktop installed and running.
+- Docker Compose available.
+
+### Setup
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/AhmadKansour/techtalks-borrowly.git
+   cd techtalks-borrowly
+   ```
+
+2. Create your environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Open `.env` and set a strong SQL Server password for `MSSQL_SA_PASSWORD`.
+
+4. Start the application:
+
+   ```bash
+   docker compose up --build
+   ```
+
+### Application URLs
+
+| Service               | URL                                       |
+| --------------------- | ----------------------------------------- |
+| Frontend              | http://localhost:5173                     |
+| Backend API           | http://localhost:8080                     |
+| Database Health Check | http://localhost:8080/api/database-health |
+
+### Useful Docker Commands
+
+Stop the containers:
+
+```bash
+docker compose down
+```
+
+Start the containers again:
+
+```bash
+docker compose up -d
+```
+
+View running containers:
+
+```bash
+docker compose ps
+```
+
+View application logs:
+
+```bash
+docker compose logs -f
+```
+~
+Stop containers and remove the database volume:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The `-v` option deletes the persistent SQL Server data volume. Use it only when you intentionally want to remove the Docker database data.
 
 ## GitHub Collaboration Workflow
 
@@ -170,6 +241,7 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 ## Current Project Status
 
 **Initial development environment completed:**
+
 - React frontend created and tested
 - ASP.NET Core Web API created and tested
 - Dependencies restored and backend build verified
@@ -181,6 +253,7 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 - Database setup documentation added.
 
 **Pending:**
+
 - SQL Server configuration
 - Entity Framework Core integration
 - Database migrations
