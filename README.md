@@ -1,4 +1,4 @@
-# Borrowly  Student Equipment Sharing Platform
+# Borrowly - Student Equipment Sharing Platform
 
 Borrowly is a student to student equipment sharing platform designed to help university students in Lebanon borrow and lend academic equipment such as calculators, Arduino kits, textbooks, and other study tools.
 
