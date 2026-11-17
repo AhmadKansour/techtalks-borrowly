@@ -2,7 +2,7 @@
 
 Borrowly is a student to student equipment sharing platform designed to help university students in Lebanon borrow and lend academic equipment such as calculators, Arduino kits, textbooks, and other study tools.
 
-This project is developed by a four member team as part of the **TechTalks C#/.NET Internship**.
+This project is developed by a four member team as part of the *TechTalks C#/.NET Internship*.
 
 ## Technology Stack
 
