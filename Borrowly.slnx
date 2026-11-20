@@ -7,5 +7,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Borrowly.Domain.Tests/Borrowly.Domain.Tests.csproj" />
+    <Project Path="tests/Borrowly.Infrastructure.Tests/Borrowly.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
