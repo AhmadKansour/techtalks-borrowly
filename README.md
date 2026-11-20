@@ -321,4 +321,8 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 - Application feature implementation.
 - Frontend and backend integration.
 - Team environment verification.
+<<<<<<< HEAD
 - Development sprint planning and implementation
+=======
+- Development sprint planning and implementation.
+>>>>>>> fc1cc2fcb5aca4522ed5dc22f1d9913da98f38c3
