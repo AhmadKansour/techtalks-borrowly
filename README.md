@@ -2,49 +2,68 @@
 
 Borrowly is a web application that allows university students in Lebanon to lend and borrow academic equipment, including calculators, Arduino kits, textbooks, and other study materials.
 
-The project is being developed by a team of four as part of the *TechTalks C#/.NET Internship*.
+The project is being developed by a team of four as part of the **TechTalks C#/.NET Internship**.
 
 ## Technology Stack
 
-| Component | Technology |
-|---|---|
-| Frontend | React + Vite (JavaScript) |
-| Backend | C# / ASP.NET Core Web API (.NET 10) |
-| Database | Microsoft SQL Server |
-| ORM | Entity Framework Core 10  |
-| Version Control | Git + GitHub |
-| Project Management | Jira |
-| Documentation | Notion |
+| Component          | Technology                          |
+| ------------------ | ----------------------------------- |
+| Frontend           | React + Vite (JavaScript)           |
+| Backend            | C# / ASP.NET Core Web API (.NET 10) |
+| Database           | Microsoft SQL Server                |
+| ORM                | Entity Framework Core 10            |
+| Version Control    | Git + GitHub                        |
+| CI                 | GitHub Actions                      |
+| Containers         | Docker + Docker Compose             |
+| Project Management | Jira                                |
+| Documentation      | Notion                              |
 
 ## Project Structure
 
 ```text
 techtalks-borrowly/
 ├── backend/
-│   └── Borrowly.Api/
+│   ├── Borrowly.Api/
+│   ├── Borrowly.Application/
+│   ├── Borrowly.Domain/
+│   └── Borrowly.Infrastructure/
 ├── frontend/
-│   ├── public/
-│   ├── src/
-│   ├── package.json
-│   └── package-lock.json
+├── tests/
+│   ├── Borrowly.Domain.Tests/
+│   └── Borrowly.Infrastructure.Tests/
+├── docker/
+│   └── migrations.Dockerfile
 ├── docs/
+│   └── database/
+├── scripts/
+│   └── database/
+│       └── setup-database.bat
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── .config/
 ├── .env.example
-├── .gitignore
+├── docker-compose.yml
+├── Borrowly.slnx
 └── README.md
 ```
 
 ## Prerequisites
 
-Before running Borrowly, make sure you have:
+For traditional development:
 
 - Git
-- Node.js and npm (Node.js 24 was used during initial setup)
+- Node.js 22+ and npm
 - .NET 10 SDK
-- Visual Studio Code or Visual Studio with .NET development support
+- Microsoft SQL Server (SQL Server Express is supported)
+- Visual Studio Code or Visual Studio
 
-Note: If you already have Git, Node.js, npm, .NET SDK, SQL Server, or an IDE installed from previous projects, you do not need to reinstall them. Check that your existing versions are compatible with Borrowly. Each developer must still restore Borrowly's project specific dependencies using npm ci and dotnet restore.
+For Docker development:
 
-SQL Server will be required for developers working on database-dependent features once integration is configured.
+- Docker Desktop
+- Docker Compose
+
+Restore project-specific dependencies using `npm ci` and `dotnet restore`.
 
 ## Getting Started
 
@@ -57,30 +76,117 @@ cd techtalks-borrowly
 
 This repository is private. GitHub access must be granted before cloning.
 
-### 2. Run the React frontend
+## Running with Docker
 
-Open a terminal in the project root:
+Docker Compose starts the frontend, backend, and SQL Server together. EF Core migrations are applied before the backend starts.
 
-```bash
-cd frontend
-npm ci
-npm run dev
-```
+### 1. Configure environment
 
-If PowerShell blocks npm commands on Windows, use:
+Copy the example environment file:
 
 ```powershell
-npm.cmd ci
-npm.cmd run dev
+Copy-Item .env.example .env
 ```
 
-Open the local URL displayed in the terminal, typically:
+Edit `.env` and set a strong local SQL Server password for `MSSQL_SA_PASSWORD`.
 
-http://localhost:5173/
+Do not commit `.env` or share its credentials.
 
-### 3. Run the C# backend
+### 2. Build and start the application
 
-Open a second terminal from the project root:
+From the project root:
+
+```bash
+docker compose up --build -d
+```
+
+Docker Compose starts:
+
+- SQL Server on port `1433`.
+- Database migrations before the API.
+- Backend API on port `8080`.
+- Frontend on port `5173`.
+
+Open the frontend:
+
+```text
+http://localhost:5173
+```
+
+Backend:
+
+```text
+http://localhost:8080
+```
+
+### 3. View logs
+
+```bash
+docker compose logs -f
+```
+
+View a specific service:
+
+```bash
+docker compose logs -f backend
+```
+
+### 4. Stop the application
+
+```bash
+docker compose down
+```
+
+The SQL Server data volume is preserved. To remove the database volume as well:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The `-v` option deletes the persisted Docker database data.
+
+### 5. Run database integration tests in Docker
+
+The tests use a separate temporary database and do not use the application database.
+
+```bash
+docker compose --profile test run --build --rm tests
+```
+
+The test service starts SQL Server if needed, runs the .NET test project, and exits when the tests finish.
+
+## Traditional Development (Without Docker)
+
+Docker is optional. Developers can continue running each component locally.
+
+### 1. Configure the database
+
+Borrowly uses SQL Server and Entity Framework Core 10.
+
+Default local database configuration:
+
+- Database: `BorrowlyDb`
+- Server: `.\SQLEXPRESS`
+- Authentication: Windows Authentication
+
+Make sure SQL Server Express and `sqlcmd` are installed and running.
+
+Run the database setup script from the project root:
+
+```powershell
+.\scripts\database\setup-database.bat
+```
+
+The script restores .NET tools and dependencies, builds the solution, applies EF Core migrations, and verifies database availability.
+
+For detailed instructions, see:
+
+- [Database Setup Guide](docs/database/DATABASE_SETUP.md)
+- [Database Documentation](docs/database/README.md)
+
+### 2. Run the backend
+
+Open a terminal from the project root:
 
 ```bash
 cd backend/Borrowly.Api
@@ -88,58 +194,86 @@ dotnet restore
 dotnet run
 ```
 
-The terminal will display the backend's local address.
+Use the local address displayed in the terminal.
 
-To test the starter API, open:
+### 3. Run the frontend
 
-`http://localhost:5195/weatherforecast`
+Open another terminal:
 
-The port may differ depending on your local configuration. Use the address shown in your terminal.
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-The WeatherForecast endpoint is starter code and will be replaced as Borrowly development progresses.
+If PowerShell blocks npm commands on Windows:
 
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
 
-## Database Setup
+Open:
 
-Borrowly uses Microsoft SQL Server with Entity Framework Core 10.
+```text
+http://localhost:5173
+```
 
-The initial database infrastructure has been configured.
+Configure `VITE_API_BASE_URL` for the local backend address when API integration is used.
 
-### Database Configuration
+## Automated Testing
 
-- Database name: `BorrowlyDb`
-- Local development server: SQL Server Express (`.\SQLEXPRESS`)
-- Authentication: Windows Authentication
-- ORM: Entity Framework Core 10
+Borrowly includes:
 
-### Setup Instructions
+- Domain unit tests.
+- Infrastructure integration tests using SQL Server.
+- Database migration tests.
+- Entity persistence, relationship, and constraint tests.
 
-Follow the detailed instructions in:
+Infrastructure tests require a SQL Server connection to the `master` database. The test fixture creates and deletes its own temporary database.
 
-[Database Setup Guide](docs/database/database-setup.md)
+Example for local SQL Server Express:
 
-The guide explains how to:
+```powershell
+$env:BORROWLY_TEST_BASE_CONNECTION_STRING = "Server=.\SQLEXPRESS;Database=master;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;"
 
-- Configure a local SQL Server instance.
-- Create the `BorrowlyDb` database.
-- Configure the backend connection string.
-- Restore .NET tools and dependencies.
-- Run the backend API.
-- Verify database connectivity.
+dotnet test Borrowly.slnx --configuration Release
+```
 
+Do not point the test connection string at the development database.
 
+## Continuous Integration
+
+GitHub Actions runs automatically on:
+
+- Pushes to `main` and `feature/**` branches.
+- Pull requests targeting `main`.
+
+The CI workflow performs:
+
+1. Frontend dependency installation, ESLint, and production build.
+2. .NET dependency restoration and solution build.
+3. Domain and Infrastructure automated tests using a temporary SQL Server 2022 service.
+
+Workflow file:
+
+`.github/workflows/ci.yml`
+
+Changes must pass the CI checks before they are considered ready for merging.
+
+Automated deployment is not configured yet.
 
 ## GitHub Collaboration Workflow
 
-Each team member should follow these steps:
+Each team member should:
 
 1. Pull the latest changes from `main`.
 2. Create a separate branch for the assigned Jira task.
-3. Develop and test the changes locally.
+3. Develop and test changes locally.
 4. Commit changes with a meaningful message.
 5. Push the branch to GitHub.
 6. Create a pull request for review.
-7. Merge into `main` after approval.
+7. Merge into `main` after approval and successful CI checks.
 
 Example:
 
@@ -169,26 +303,22 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 
 ## Current Project Status
 
-**Initial development environment completed:**
-- React frontend created and tested
-- ASP.NET Core Web API created and tested
-- Dependencies restored and backend build verified
-- Initial project structure pushed to GitHub
-- SQL Server database infrastructure configured.
-- Entity Framework Core SQL Server integration configured.
-- BorrowlyDb database creation script added.
-- Database connection health endpoint implemented.
-- Database setup documentation added.
+**Completed infrastructure:**
 
-**Pending:**
-- SQL Server configuration
-- Entity Framework Core integration
-- Database migrations
-- Team environment verification
-- Development sprint planning and implementation
+- React frontend and ASP.NET Core Web API project setup.
+- .NET solution and dependency configuration.
+- SQL Server database infrastructure.
+- Entity Framework Core SQL Server integration.
+- Database entities and configurations.
+- Initial EF Core migration.
+- Database setup automation for Windows.
+- Domain and Infrastructure test projects.
+- Docker configuration for application services and database migrations.
+- GitHub Actions CI workflow.
 
-## Team
+**Ongoing:**
 
-Developed by a four-member TechTalks internship team.
-
-Development tasks, sprint progress, and responsibilities are managed through Jira.
+- Application feature implementation.
+- Frontend and backend integration.
+- Team environment verification.
+- Development sprint planning and implementation.
