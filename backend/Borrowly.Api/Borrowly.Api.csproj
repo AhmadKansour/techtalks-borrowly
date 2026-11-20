@@ -17,4 +17,9 @@
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Borrowly.Application\Borrowly.Application.csproj" />
+    <ProjectReference Include="..\Borrowly.Infrastructure\Borrowly.Infrastructure.csproj" />
+  </ItemGroup>
+
 </Project>

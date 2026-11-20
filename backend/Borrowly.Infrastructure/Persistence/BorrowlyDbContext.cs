@@ -1,0 +1,39 @@
+
+using Borrowly.Domain.Entities;
+using Borrowly.Infrastructure.Persistence.Configurations;
+using Microsoft.EntityFrameworkCore;
+
+namespace Borrowly.Infrastructure.Persistence;
+
+public class BorrowlyDbContext : DbContext
+{
+    public BorrowlyDbContext(
+        DbContextOptions<BorrowlyDbContext> options)
+        : base(options)
+    {
+    }
+
+    // Main Entities
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Equipment> Equipments => Set<Equipment>();
+
+    public DbSet<EquipmentImage> EquipmentImages => Set<EquipmentImage>();
+
+    public DbSet<BorrowingRequest> BorrowingRequests => Set<BorrowingRequest>();
+
+    public DbSet<HandoverRecord> HandoverRecords => Set<HandoverRecord>();
+
+    public DbSet<ReturnRecord> ReturnRecords => Set<ReturnRecord>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Automatically discover and apply all IEntityTypeConfiguration classes
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(BorrowlyDbContext).Assembly);
+    }
+}

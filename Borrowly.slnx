@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/Borrowly.Api/Borrowly.Api.csproj" />
+    <Project Path="backend/Borrowly.Application/Borrowly.Application.csproj" />
+    <Project Path="backend/Borrowly.Domain/Borrowly.Domain.csproj" />
+    <Project Path="backend/Borrowly.Infrastructure/Borrowly.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Borrowly.Domain.Tests/Borrowly.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
