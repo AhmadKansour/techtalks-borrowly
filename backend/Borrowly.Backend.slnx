@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Borrowly.Api/Borrowly.Api.csproj" />
+  <Project Path="Borrowly.Application/Borrowly.Application.csproj" />
+  <Project Path="Borrowly.Domain/Borrowly.Domain.csproj" />
+  <Project Path="Borrowly.Infrastructure/Borrowly.Infrastructure.csproj" />
+</Solution>

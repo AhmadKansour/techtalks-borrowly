@@ -1,25 +1,18 @@
 
-using Borrowly.Api.Data;
-using Microsoft.EntityFrameworkCore;
+using Borrowly.Infrastructure.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Database connection
-var connectionString = builder.Configuration
-    .GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Connection string 'DefaultConnection' was not found.");
+// Register Infrastructure services
+builder.Services.AddInfrastructure(builder.Configuration);
 
-builder.Services.AddDbContext<BorrowlyDbContext>(options =>
-    options.UseSqlServer(connectionString));
-
-// Services
+// Register API services
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// HTTP pipeline
+// Configure HTTP pipeline
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

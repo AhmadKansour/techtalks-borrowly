@@ -50,8 +50,8 @@ services:
   # ASP.NET Core backend
   backend:
     build:
-      context: ./backend/Borrowly.Api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Borrowly.Api/Dockerfile
     container_name: borrowly-backend
     environment:
       ASPNETCORE_ENVIRONMENT: Development
