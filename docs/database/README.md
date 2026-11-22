@@ -283,21 +283,46 @@ Expected successful response:
 
 ## Database Setup Automation
 
-A Windows batch script is provided to automate the local database setup.
+A Windows batch script is provided to automate the local database setup using **Docker Compose**.
 
 **Script location:**
 
 `scripts/database/setup-database.bat`
 
-Run it from the repository root or by double-clicking the file.
+Run the script from the repository root or by double-clicking the file.
 
-The script automatically:
+The script automates the local setup process, including:
 
-1. Restores local .NET tools.
-2. Restores solution dependencies.
-3. Builds the solution.
-4. Applies EF Core migrations.
-5. Verifies that `BorrowlyDb` exists.
+1. Restoring local .NET tools.
+2. Restoring solution dependencies.
+3. Building the solution.
+4. Starting the SQL Server service using Docker Compose.
+5. Applying EF Core migrations.
+6. Verifying that `BorrowlyDb` exists.
+
+**Requirements:**
+
+- .NET 10 SDK.
+- Docker Desktop installed and running.
+- Docker Compose available through the Docker CLI (`docker compose`).
+- Sufficient permissions to run Docker commands.
+
+**Important notes:**
+
+- The database runs in a Docker container managed by Docker Compose.
+- Do not install or configure a separate SQL Server Express instance for this setup.
+- The script does not drop or reset the database.
+- Database persistence depends on the Docker volume configuration.
+
+For manual container management, use the following commands from the directory containing the Compose file:
+
+```powershell
+docker compose up -d
+docker compose ps
+docker compose down
+```
+
+`docker compose down` stops and removes the Compose containers and network. It does not normally remove named volumes; do not use `docker compose down -v` unless you intentionally want to delete the persisted database volume.
 
 **Requirements:**
 

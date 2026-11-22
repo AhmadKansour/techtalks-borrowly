@@ -87,6 +87,56 @@ public class BorrowingRequestTests
     }
 
     [Fact]
+    public void Cancel_WhenApproved_ChangesStatusToCancelled()
+    {
+        var request = new BorrowingRequest(1, 2, 7);
+        request.Approve(5);
+
+        request.Cancel();
+
+        Assert.Equal(BorrowingStatus.Cancelled, request.Status);
+        Assert.NotNull(request.CancelledAt);
+    }
+
+    [Fact]
+    public void Cancel_WhenHandedOver_ThrowsException()
+    {
+        var request = new BorrowingRequest(1, 2, 7);
+        request.Approve(5);
+        request.MarkAsHandedOver();
+
+        Assert.Throws<InvalidOperationException>(
+            () => request.Cancel());
+
+        Assert.Equal(BorrowingStatus.HandedOver, request.Status);
+        Assert.Null(request.CancelledAt);
+    }
+
+    [Fact]
+    public void Cancel_WhenRejected_ThrowsException()
+    {
+        var request = new BorrowingRequest(1, 2, 7);
+        request.Reject();
+
+        Assert.Throws<InvalidOperationException>(
+            () => request.Cancel());
+
+        Assert.Equal(BorrowingStatus.Rejected, request.Status);
+    }
+
+    [Fact]
+    public void Cancel_WhenAlreadyCancelled_ThrowsException()
+    {
+        var request = new BorrowingRequest(1, 2, 7);
+        request.Cancel();
+
+        Assert.Throws<InvalidOperationException>(
+            () => request.Cancel());
+
+        Assert.Equal(BorrowingStatus.Cancelled, request.Status);
+    }
+
+    [Fact]
     public void Approve_WhenAlreadyApproved_ThrowsException()
     {
         var request = new BorrowingRequest(1, 2, 7);

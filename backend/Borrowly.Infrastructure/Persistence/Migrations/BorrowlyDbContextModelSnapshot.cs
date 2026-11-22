@@ -242,6 +242,9 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("FinalizedByAdminId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("OwnerConfirmedAt")
                         .HasColumnType("datetime2");
 
@@ -258,6 +261,8 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.HasKey("RequestId");
 
                     b.HasIndex("DisputeStatus");
+
+                    b.HasIndex("FinalizedByAdminId");
 
                     b.HasIndex("ResolvedByAdminId");
 
@@ -403,6 +408,11 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Borrowly.Domain.Entities.ReturnRecord", b =>
                 {
+                    b.HasOne("Borrowly.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("FinalizedByAdminId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Borrowly.Domain.Entities.BorrowingRequest", "BorrowingRequest")
                         .WithOne("ReturnRecord")
                         .HasForeignKey("Borrowly.Domain.Entities.ReturnRecord", "RequestId")

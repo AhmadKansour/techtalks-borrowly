@@ -89,21 +89,38 @@ public class Equipment : IAuditableEntity
         UpdatedAt = DateTime.UtcNow;
     }
 
+    /// <summary>
+    /// Removes equipment through the normal removal process.
+    /// Equipment currently on loan cannot be removed this way.
+    /// </summary>
     public void Remove(int actorId, string reason)
     {
-        if (actorId <= 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(actorId),
-                "Actor ID must be greater than zero.");
-
-        if (IsRemoved)
-            throw new InvalidOperationException(
-                "Equipment has already been removed.");
+        ValidateActorId(actorId);
+        EnsureNotRemoved();
 
         if (AvailabilityStatus == AvailabilityStatus.OnLoan)
             throw new InvalidOperationException(
                 "Equipment cannot be removed while it is on loan.");
 
+        ApplyRemoval(actorId, reason);
+    }
+
+    /// <summary>
+    /// Removes equipment through an authorized administrative operation.
+    /// Unlike normal removal, this operation allows equipment currently on loan
+    /// to be soft-deleted. Existing borrowing records are not modified.
+    /// The caller must verify administrator authorization.
+    /// </summary>
+    public void RemoveByAdmin(int adminId, string reason)
+    {
+        ValidateActorId(adminId);
+        EnsureNotRemoved();
+
+        ApplyRemoval(adminId, reason);
+    }
+
+    private void ApplyRemoval(int actorId, string reason)
+    {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException(
                 "A removal reason is required.",
@@ -121,6 +138,14 @@ public class Equipment : IAuditableEntity
         RemovedAt = DateTime.UtcNow;
         RemovalReason = reason;
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    private static void ValidateActorId(int actorId)
+    {
+        if (actorId <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(actorId),
+                "Actor ID must be greater than zero.");
     }
 
     private void SetDetails(string title, string description)
@@ -151,31 +176,29 @@ public class Equipment : IAuditableEntity
         Description = description;
     }
 
+    public void MarkAsOnLoan()
+    {
+        EnsureNotRemoved();
 
-public void MarkAsOnLoan()
-{
-    EnsureNotRemoved();
+        if (AvailabilityStatus != AvailabilityStatus.Available)
+            throw new InvalidOperationException(
+                "Only available equipment can be marked as on loan.");
 
-    if (AvailabilityStatus != AvailabilityStatus.Available)
-        throw new InvalidOperationException(
-            "Only available equipment can be marked as on loan.");
+        AvailabilityStatus = AvailabilityStatus.OnLoan;
+        UpdatedAt = DateTime.UtcNow;
+    }
 
-    AvailabilityStatus = AvailabilityStatus.OnLoan;
-    UpdatedAt = DateTime.UtcNow;
-}
+    public void MarkAsAvailable()
+    {
+        EnsureNotRemoved();
 
-public void MarkAsAvailable()
-{
-    EnsureNotRemoved();
+        if (AvailabilityStatus != AvailabilityStatus.OnLoan)
+            throw new InvalidOperationException(
+                "Only equipment currently on loan can be marked as available.");
 
-    if (AvailabilityStatus != AvailabilityStatus.OnLoan)
-        throw new InvalidOperationException(
-            "Only equipment currently on loan can be marked as available.");
-
-    AvailabilityStatus = AvailabilityStatus.Available;
-    UpdatedAt = DateTime.UtcNow;
-}
-
+        AvailabilityStatus = AvailabilityStatus.Available;
+        UpdatedAt = DateTime.UtcNow;
+    }
 
     private void EnsureNotRemoved()
     {

@@ -90,14 +90,18 @@ public class BorrowingRequest
         DecidedAt = DateTime.UtcNow;
         Status = BorrowingStatus.Rejected;
     }
-
-    public void Cancel()
+public void Cancel()
+{
+    if (Status != BorrowingStatus.Pending &&
+        Status != BorrowingStatus.Approved)
     {
-        EnsurePending();
-
-        CancelledAt = DateTime.UtcNow;
-        Status = BorrowingStatus.Cancelled;
+        throw new InvalidOperationException(
+            "Only pending or approved requests can be cancelled.");
     }
+
+    CancelledAt = DateTime.UtcNow;
+    Status = BorrowingStatus.Cancelled;
+}
 
     public void MarkAsHandedOver()
     {

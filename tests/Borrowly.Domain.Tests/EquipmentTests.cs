@@ -137,24 +137,103 @@ public class EquipmentTests
             () => equipment.Remove(3, "Another reason"));
     }
 
-    
-[Fact]
-public void Remove_WhenEquipmentIsOnLoan_ThrowsException()
-{
-    var equipment = new Equipment(1, 2, "Laptop", "Description");
+    [Fact]
+    public void Remove_WhenEquipmentIsOnLoan_ThrowsException()
+    {
+        var equipment = new Equipment(1, 2, "Laptop", "Description");
 
-    equipment.MarkAsOnLoan();
+        equipment.MarkAsOnLoan();
 
-    Assert.Equal(
-        AvailabilityStatus.OnLoan,
-        equipment.AvailabilityStatus);
+        Assert.Equal(
+            AvailabilityStatus.OnLoan,
+            equipment.AvailabilityStatus);
 
-    Assert.Throws<InvalidOperationException>(
-        () => equipment.Remove(3, "Damaged"));
+        Assert.Throws<InvalidOperationException>(
+            () => equipment.Remove(3, "Damaged"));
 
-    Assert.False(equipment.IsRemoved);
-}
+        Assert.False(equipment.IsRemoved);
+    }
 
+    [Fact]
+    public void RemoveByAdmin_WithValidData_SoftDeletesEquipment()
+    {
+        var equipment = new Equipment(1, 2, "Laptop", "Description");
+
+        equipment.RemoveByAdmin(3, "Administrative removal");
+
+        Assert.True(equipment.IsRemoved);
+        Assert.Equal(3, equipment.RemovedByUserId);
+        Assert.Equal("Administrative removal", equipment.RemovalReason);
+        Assert.NotNull(equipment.RemovedAt);
+        Assert.NotNull(equipment.UpdatedAt);
+    }
+
+    [Fact]
+    public void RemoveByAdmin_WhenEquipmentIsOnLoan_RemovesEquipment()
+    {
+        var equipment = new Equipment(1, 2, "Laptop", "Description");
+
+        equipment.MarkAsOnLoan();
+
+        equipment.RemoveByAdmin(3, "Policy violation");
+
+        Assert.True(equipment.IsRemoved);
+        Assert.Equal(3, equipment.RemovedByUserId);
+        Assert.Equal("Policy violation", equipment.RemovalReason);
+        Assert.NotNull(equipment.RemovedAt);
+
+        // Administrative removal does not change the borrowing status.
+        Assert.Equal(
+            AvailabilityStatus.OnLoan,
+            equipment.AvailabilityStatus);
+    }
+
+    [Fact]
+    public void RemoveByAdmin_WithInvalidActorId_ThrowsException()
+    {
+        var equipment = new Equipment(1, 2, "Laptop", "Description");
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => equipment.RemoveByAdmin(0, "Policy violation"));
+
+        Assert.False(equipment.IsRemoved);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RemoveByAdmin_WithoutReason_ThrowsException(string? reason)
+    {
+        var equipment = new Equipment(1, 2, "Laptop", "Description");
+
+        Assert.Throws<ArgumentException>(
+            () => equipment.RemoveByAdmin(3, reason!));
+
+        Assert.False(equipment.IsRemoved);
+    }
+
+    [Fact]
+    public void RemoveByAdmin_WithReasonLongerThan300Characters_ThrowsException()
+    {
+        var equipment = new Equipment(1, 2, "Laptop", "Description");
+        var reason = new string('A', 301);
+
+        Assert.Throws<ArgumentException>(
+            () => equipment.RemoveByAdmin(3, reason));
+
+        Assert.False(equipment.IsRemoved);
+    }
+
+    [Fact]
+    public void RemoveByAdmin_WhenAlreadyRemoved_ThrowsException()
+    {
+        var equipment = new Equipment(1, 2, "Laptop", "Description");
+        equipment.RemoveByAdmin(3, "Policy violation");
+
+        Assert.Throws<InvalidOperationException>(
+            () => equipment.RemoveByAdmin(4, "Another reason"));
+    }
 
     [Fact]
     public void UpdateDetails_WhenEquipmentIsRemoved_ThrowsException()
