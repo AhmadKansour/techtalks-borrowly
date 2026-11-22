@@ -1,4 +1,6 @@
+
 <Solution>
   <Project Path="../backend/Borrowly.Domain/Borrowly.Domain.csproj" />
   <Project Path="Borrowly.Domain.Tests/Borrowly.Domain.Tests.csproj" />
+  <Project Path="Borrowly.Infrastructure.Tests/Borrowly.Infrastructure.Tests.csproj" />
 </Solution>
