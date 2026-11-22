@@ -1,15 +1,16 @@
 # Borrowly — Database Design Document
 
-**Document Version:** 1.1  
+**Document Version:** 1.2  
 **Document Status:** Draft — Pending Implementation and Verification  
 **Project:** Borrowly  
 **Author:** Mohamed Hammoud  
 **Created Date:** 2026-11-19  
-**Last Updated:** 2026-11-19  
+**Last Updated:** 2026-11-22  
 **Database Engine:** Microsoft SQL Server  
 **ORM:** Entity Framework Core  
 **Backend:** ASP.NET Core / .NET 10  
 **Database Name:** BorrowlyDb  
+**Standard Local Setup:** Docker Compose  
 **ER Model:** `ER_MODEL.png`
 
 ---
@@ -34,24 +35,70 @@ The implemented database schema must follow this document and the approved ER mo
 
 Any change to the database structure must be documented and applied through an Entity Framework Core migration.
 
-This document describes the intended database design. A rule must not be considered implemented until its database or application implementation has been completed and tested.
+This document describes the intended database design and the verified business rules currently reflected in the implementation. A rule must not be considered fully implemented until its database or application implementation has been completed and tested.
 
 ---
 
-## 2. Database Technology
+## 2. Database Technology and Development Setup
 
-| Component | Technology |
-|---|---|
-| Database Engine | Microsoft SQL Server |
-| Local Development Instance | SQL Server Express |
-| ORM | Entity Framework Core |
-| Backend Framework | ASP.NET Core |
-| Runtime | .NET 10 |
-| Database Name | BorrowlyDb |
-| Schema Management | EF Core Migrations |
-| Primary Key Strategy | Integer identity keys |
-| Timestamp Type | datetime2 |
-| Concurrency Strategy | SQL Server rowversion |
+| Component               | Technology            |
+| ----------------------- | --------------------- |
+| Database Engine         | Microsoft SQL Server  |
+| Standard Local Setup    | Docker Compose        |
+| Alternative Local Setup | SQL Server Express    |
+| ORM                     | Entity Framework Core |
+| Backend Framework       | ASP.NET Core          |
+| Runtime                 | .NET 10               |
+| Database Name           | BorrowlyDb            |
+| Schema Management       | EF Core Migrations    |
+| Primary Key Strategy    | Integer identity keys |
+| Timestamp Type          | datetime2             |
+| Concurrency Strategy    | SQL Server rowversion |
+| Container Orchestration | Docker Compose        |
+
+### 2.1 Standard Development Environment
+
+Docker Compose is the standard setup for running the Borrowly development environment and its database dependencies.
+
+The repository's `docker-compose.yml` defines the required services and their configuration.
+
+Developers should use Docker Compose to ensure a consistent environment across different development machines.
+
+The standard workflow is:
+
+1. Configure environment variables using `.env.example` as a reference.
+2. Create a local `.env` file if one does not already exist.
+3. Start the required services using Docker Compose.
+4. Apply EF Core migrations to initialize or update the database.
+5. Run the backend and frontend according to the project's development instructions.
+
+The `.env` file must not be committed to source control.
+
+Example environment-file initialization:
+
+```powershell
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+```
+
+Start the standard environment:
+
+```powershell
+docker compose up -d
+```
+
+Stop the environment:
+
+```powershell
+docker compose down
+```
+
+These commands describe the standard workflow. Actual service names, ports, environment variables, health checks, and migration execution must follow the repository's Docker Compose configuration.
+
+SQL Server Express may be used as an alternative local database instance when Docker is unavailable or when a developer explicitly chooses that setup.
+
+The database engine and schema must remain compatible with SQL Server regardless of the local execution method.
 
 ---
 
@@ -71,6 +118,8 @@ The database must follow these principles:
 10. Business rules must not be implemented through duplicated or inconsistent logic.
 11. Authorization must be enforced by the backend, not trusted to the frontend.
 12. Database constraints must provide a final protection against invalid data.
+13. Database operations involving multiple related entities must use appropriate transactional handling.
+14. Docker Compose must provide the standard reproducible local development environment.
 
 ---
 
@@ -78,15 +127,15 @@ The database must follow these principles:
 
 The approved ER model contains seven core tables:
 
-| No. | Table | Purpose |
-|---:|---|---|
-| 1 | USER | Stores students and administrators |
-| 2 | CATEGORY | Stores equipment categories |
-| 3 | EQUIPMENT | Stores equipment listings |
-| 4 | BORROWING_REQUEST | Stores borrowing requests and their lifecycle |
-| 5 | HANDOVER_RECORD | Stores handover confirmations |
-| 6 | RETURN_RECORD | Stores return confirmations and disputes |
-| 7 | EQUIPMENT_IMAGE | Stores equipment image references |
+| No. | Table             | Purpose                                       |
+| --: | ----------------- | --------------------------------------------- |
+|   1 | USER              | Stores students and administrators            |
+|   2 | CATEGORY          | Stores equipment categories                   |
+|   3 | EQUIPMENT         | Stores equipment listings                     |
+|   4 | BORROWING_REQUEST | Stores borrowing requests and their lifecycle |
+|   5 | HANDOVER_RECORD   | Stores handover confirmations                 |
+|   6 | RETURN_RECORD     | Stores return confirmations and disputes      |
+|   7 | EQUIPMENT_IMAGE   | Stores equipment image references             |
 
 Table names will be mapped explicitly in EF Core. The project may use PascalCase class names while preserving the agreed database table names.
 
@@ -98,20 +147,20 @@ Table names will be mapped explicitly in EF Core. The project may use PascalCase
 
 **Purpose:** Stores registered students and administrators.
 
-| Column | SQL Type | Nullable | Constraints |
-|---|---|---|---|
-| UserId | int | No | Primary Key, Identity |
-| FullName | nvarchar(100) | No | Required |
-| Email | nvarchar(254) | No | Required, Unique |
-| PasswordHash | nvarchar(255) | No | Required |
-| PhoneNumber | nvarchar(30) | No | Required, Unique |
-| Role | nvarchar(20) | No | Student / Admin |
-| IsSuspended | bit | No | Required |
-| SuspensionReason | nvarchar(300) | Yes | Optional |
-| SuspendedAt | datetime2 | Yes | Optional |
-| SuspendedByUserId | int | Yes | Self-referencing FK |
-| CreatedAt | datetime2 | No | Required |
-| UpdatedAt | datetime2 | Yes | Optional |
+| Column            | SQL Type      | Nullable | Constraints           |
+| ----------------- | ------------- | -------- | --------------------- |
+| UserId            | int           | No       | Primary Key, Identity |
+| FullName          | nvarchar(100) | No       | Required              |
+| Email             | nvarchar(254) | No       | Required, Unique      |
+| PasswordHash      | nvarchar(255) | No       | Required              |
+| PhoneNumber       | nvarchar(30)  | No       | Required, Unique      |
+| Role              | nvarchar(20)  | No       | Student / Admin       |
+| IsSuspended       | bit           | No       | Required              |
+| SuspensionReason  | nvarchar(300) | Yes      | Optional              |
+| SuspendedAt       | datetime2     | Yes      | Optional              |
+| SuspendedByUserId | int           | Yes      | Self-referencing FK   |
+| CreatedAt         | datetime2     | No       | Required              |
+| UpdatedAt         | datetime2     | Yes      | Optional              |
 
 **Business rules:**
 
@@ -148,10 +197,10 @@ Table names will be mapped explicitly in EF Core. The project may use PascalCase
 
 **Purpose:** Stores equipment categories.
 
-| Column | SQL Type | Nullable | Constraints |
-|---|---|---|---|
-| CategoryId | int | No | Primary Key, Identity |
-| Name | nvarchar(60) | No | Required, Unique |
+| Column     | SQL Type     | Nullable | Constraints           |
+| ---------- | ------------ | -------- | --------------------- |
+| CategoryId | int          | No       | Primary Key, Identity |
+| Name       | nvarchar(60) | No       | Required, Unique      |
 
 **Business rules:**
 
@@ -176,21 +225,21 @@ The final collation and uniqueness behavior must be tested before the initial mi
 
 **Purpose:** Stores equipment listings created by users.
 
-| Column | SQL Type | Nullable | Constraints |
-|---|---|---|---|
-| EquipmentId | int | No | Primary Key, Identity |
-| OwnerId | int | No | FK → USER.UserId |
-| CategoryId | int | No | FK → CATEGORY.CategoryId |
-| Title | nvarchar(120) | No | Required |
-| Description | nvarchar(2000) | No | Required |
-| AvailabilityStatus | nvarchar(20) | No | Available / OnLoan |
-| IsRemoved | bit | No | Required |
-| RemovedByUserId | int | Yes | FK → USER.UserId |
-| RemovedAt | datetime2 | Yes | Optional |
-| RemovalReason | nvarchar(300) | Yes | Optional |
-| CreatedAt | datetime2 | No | Required |
-| UpdatedAt | datetime2 | Yes | Optional |
-| RowVersion | rowversion | No | Concurrency Token |
+| Column             | SQL Type       | Nullable | Constraints              |
+| ------------------ | -------------- | -------- | ------------------------ |
+| EquipmentId        | int            | No       | Primary Key, Identity    |
+| OwnerId            | int            | No       | FK → USER.UserId         |
+| CategoryId         | int            | No       | FK → CATEGORY.CategoryId |
+| Title              | nvarchar(120)  | No       | Required                 |
+| Description        | nvarchar(2000) | No       | Required                 |
+| AvailabilityStatus | nvarchar(20)   | No       | Available / OnLoan       |
+| IsRemoved          | bit            | No       | Required                 |
+| RemovedByUserId    | int            | Yes      | FK → USER.UserId         |
+| RemovedAt          | datetime2      | Yes      | Optional                 |
+| RemovalReason      | nvarchar(300)  | Yes      | Optional                 |
+| CreatedAt          | datetime2      | No       | Required                 |
+| UpdatedAt          | datetime2      | Yes      | Optional                 |
+| RowVersion         | rowversion     | No       | Concurrency Token        |
 
 **Relationships:**
 
@@ -213,28 +262,46 @@ The final collation and uniqueness behavior must be tested before the initial mi
 - A listing must have at least one image when it is created.
 - A listing can have no more than four images.
 - Removing a listing must not automatically delete its borrowing history.
-- An administrator may remove equipment even when a borrowing is active.
 - Removing equipment must not automatically cancel an active borrowing request.
 - Existing handover and return records must remain available.
 - RowVersion protects against conflicting concurrent updates.
 
+**Equipment removal rules:**
+
+The removal policy distinguishes between an equipment owner and an authorized administrator.
+
+| Actor            | Equipment state | Removal allowed |
+| ---------------- | --------------- | --------------- |
+| Owner            | Available       | Yes             |
+| Owner            | OnLoan          | No              |
+| Authorized Admin | Available       | Yes             |
+| Authorized Admin | OnLoan          | Yes             |
+
+The owner cannot remove equipment while it is on loan.
+
+An authorized administrator may override this restriction and soft-remove equipment even when it is currently on loan.
+
+Administrator removal must:
+
+- Record the administrator's user ID in RemovedByUserId.
+- Record the removal timestamp.
+- Record the removal reason.
+- Set IsRemoved to true.
+- Preserve the equipment record.
+- Preserve borrowing request history.
+- Preserve handover and return records.
+- Avoid automatically cancelling or completing an active borrowing request.
+- Avoid automatically changing the physical borrowing state solely because the listing was removed.
+
+The Domain implementation provides separate owner-removal and administrator-removal operations. The Application layer must verify the administrator's authorization before invoking the administrative operation.
+
 **Important distinction:**
 
-AvailabilityStatus represents the equipment borrowing state. It does not represent the owner's account status.
+AvailabilityStatus represents the equipment borrowing state. It does not represent the owner's account status or whether the listing is publicly visible.
 
 The system must consider the owner's suspension status when deciding whether equipment can be shown as available or requested.
 
 The exact policy for suspended owners is still an open decision.
-
-**Administrator removal during active borrowing:**
-
-The approved requirement allows an administrator to soft-remove an equipment listing while it is on loan.
-
-This action must not automatically change the borrowing request status.
-
-The active borrowing must continue through the normal handover/return lifecycle.
-
-The current Domain implementation does not yet fully support this policy and must be updated before the rule is considered implemented.
 
 ---
 
@@ -242,18 +309,18 @@ The current Domain implementation does not yet fully support this policy and mus
 
 **Purpose:** Stores requests submitted by students to borrow equipment.
 
-| Column | SQL Type | Nullable | Constraints |
-|---|---|---|---|
-| RequestId | int | No | Primary Key, Identity |
-| EquipmentId | int | No | FK → EQUIPMENT.EquipmentId |
-| BorrowerId | int | No | FK → USER.UserId |
-| Status | nvarchar(20) | No | Required |
-| RequestedDurationDays | int | No | Greater than zero |
-| ApprovedDurationDays | int | Yes | Optional, greater than zero |
-| RequestedAt | datetime2 | No | Required |
-| DecidedAt | datetime2 | Yes | Optional |
-| CancelledAt | datetime2 | Yes | Optional |
-| RowVersion | rowversion | No | Concurrency Token |
+| Column                | SQL Type     | Nullable | Constraints                 |
+| --------------------- | ------------ | -------- | --------------------------- |
+| RequestId             | int          | No       | Primary Key, Identity       |
+| EquipmentId           | int          | No       | FK → EQUIPMENT.EquipmentId  |
+| BorrowerId            | int          | No       | FK → USER.UserId            |
+| Status                | nvarchar(20) | No       | Required                    |
+| RequestedDurationDays | int          | No       | Greater than zero           |
+| ApprovedDurationDays  | int          | Yes      | Optional, greater than zero |
+| RequestedAt           | datetime2    | No       | Required                    |
+| DecidedAt             | datetime2    | Yes      | Optional                    |
+| CancelledAt           | datetime2    | Yes      | Optional                    |
+| RowVersion            | rowversion   | No       | Concurrency Token           |
 
 **Allowed statuses:**
 
@@ -268,13 +335,14 @@ The current Domain implementation does not yet fully support this policy and mus
 
 ```text
 Pending
-  ├── Approved
-  │     └── HandedOver
-  │             └── Returned
-  │
-  ├── Rejected
-  │
-  └── Cancelled
+ ├── Approved
+ │     ├── Cancelled
+ │     └── HandedOver
+ │             └── Returned
+ │
+ ├── Rejected
+ │
+ └── Cancelled
 ```
 
 **Business rules:**
@@ -283,7 +351,10 @@ Pending
 - A borrowing request belongs to one borrower.
 - A borrower cannot request their own equipment.
 - Only the equipment owner can approve or reject a request.
-- Cancellation is allowed only before handover.
+- A request can be cancelled while Pending or Approved.
+- A request cannot be cancelled after handover.
+- A request cannot be cancelled after rejection, return, or previous cancellation.
+- CancelledAt records the cancellation timestamp.
 - A suspended borrower cannot create new borrowing requests.
 - A removed equipment listing cannot receive new borrowing requests.
 - RequestedDurationDays must be greater than zero.
@@ -292,6 +363,28 @@ Pending
 - Historical requests must remain available even if the equipment listing is removed.
 - An administrator removing equipment must not automatically cancel an active request.
 - RowVersion protects against concurrent status updates.
+
+**Cancellation rules:**
+
+The Domain method `Cancel()` allows cancellation only when the request status is:
+
+- Pending
+- Approved
+
+Cancellation is rejected when the request status is:
+
+- Rejected
+- Cancelled
+- HandedOver
+- Returned
+
+Cancellation must record CancelledAt and change the request status to Cancelled.
+
+An Approved request that is cancelled must no longer count as an active borrowing or active reservation.
+
+The Application layer must ensure that any separate reservation or equipment-availability state is updated consistently when an approved request is cancelled.
+
+The equipment must not be marked Available if another active borrowing still exists or if the equipment is physically on loan.
 
 **Active borrowing definition:**
 
@@ -310,12 +403,12 @@ The database must prevent more than one active borrowing for the same equipment 
 
 **Purpose:** Stores handover confirmation details.
 
-| Column | SQL Type | Nullable | Constraints |
-|---|---|---|---|
-| RequestId | int | No | Primary Key and FK → BORROWING_REQUEST.RequestId |
-| BorrowerConfirmedAt | datetime2 | Yes | Optional |
-| OwnerConfirmedAt | datetime2 | Yes | Optional |
-| CompletedAt | datetime2 | Yes | Optional |
+| Column              | SQL Type  | Nullable | Constraints                                      |
+| ------------------- | --------- | -------- | ------------------------------------------------ |
+| RequestId           | int       | No       | Primary Key and FK → BORROWING_REQUEST.RequestId |
+| BorrowerConfirmedAt | datetime2 | Yes      | Optional                                         |
+| OwnerConfirmedAt    | datetime2 | Yes      | Optional                                         |
+| CompletedAt         | datetime2 | Yes      | Optional                                         |
 
 **Relationship:**
 
@@ -336,32 +429,34 @@ One BorrowingRequest can have zero or one HandoverRecord.
 - CompletedAt must not be set until both confirmation timestamps exist.
 - The Application layer must update the handover record and borrowing request consistently.
 - The operation must be transactional.
+- Equipment availability must be updated consistently with the completed handover.
 
 ---
 
 ### 5.6 RETURN_RECORD
 
-**Purpose:** Stores return confirmation details and administrator dispute resolution information.
+**Purpose:** Stores return confirmation details, dispute information, administrator resolution, and administrator finalization information.
 
-| Column | SQL Type | Nullable | Constraints |
-|---|---|---|---|
-| RequestId | int | No | Primary Key and FK → BORROWING_REQUEST.RequestId |
-| BorrowerConfirmedAt | datetime2 | Yes | Optional |
-| OwnerConfirmedAt | datetime2 | Yes | Optional |
-| CompletedAt | datetime2 | Yes | Optional |
-| DisputeStatus | nvarchar(20) | No | None / Open / Resolved |
-| DisputeReason | nvarchar(500) | Yes | Optional |
-| ResolvedByAdminId | int | Yes | FK → USER.UserId |
-| ResolutionNote | nvarchar(1000) | Yes | Optional |
-| ResolvedAt | datetime2 | Yes | Optional |
+| Column              | SQL Type       | Nullable | Constraints                                      |
+| ------------------- | -------------- | -------- | ------------------------------------------------ |
+| RequestId           | int            | No       | Primary Key and FK → BORROWING_REQUEST.RequestId |
+| BorrowerConfirmedAt | datetime2      | Yes      | Optional                                         |
+| OwnerConfirmedAt    | datetime2      | Yes      | Optional                                         |
+| CompletedAt         | datetime2      | Yes      | Optional                                         |
+| DisputeStatus       | nvarchar(20)   | No       | None / Open / Resolved                           |
+| DisputeReason       | nvarchar(500)  | Yes      | Maximum 500 characters                           |
+| ResolvedByAdminId   | int            | Yes      | FK → USER.UserId                                 |
+| ResolutionNote      | nvarchar(1000) | Yes      | Maximum 1,000 characters                         |
+| ResolvedAt          | datetime2      | Yes      | Optional                                         |
+| FinalizedByAdminId  | int            | Yes      | FK → USER.UserId                                 |
 
 **Allowed dispute statuses:**
 
-| Status | Description |
-|---|---|
-| None | No dispute exists |
-| Open | A dispute exists and requires administrator review |
-| Resolved | An administrator has resolved the dispute |
+| Status   | Description                                        |
+| -------- | -------------------------------------------------- |
+| None     | No dispute exists                                  |
+| Open     | A dispute exists and requires administrator review |
+| Resolved | An administrator has resolved the dispute          |
 
 **Business rules:**
 
@@ -378,10 +473,14 @@ One BorrowingRequest can have zero or one HandoverRecord.
 - ResolutionNote stores the administrator's explanation and decision.
 - ResolvedAt records when the dispute was resolved.
 - DisputeReason records the disagreement reason.
+- DisputeReason cannot exceed 500 characters.
+- ResolutionNote cannot exceed 1,000 characters.
 - The system must preserve both parties' original confirmation timestamps.
 - Resolving a dispute must not delete or overwrite original confirmation information.
 - The return process must not be considered completed merely because a dispute was opened.
 - The administrator's resolution must be reflected consistently in the return and borrowing records.
+- FinalizedByAdminId records the administrator who explicitly finalized the return.
+- FinalizedByAdminId remains null when both parties complete the return normally.
 
 **Dispute consistency rules:**
 
@@ -404,29 +503,64 @@ Confirmation Process
         +---------------------------+
         |                           |
         v                           v
-Both Confirm                 Disagreement
+Both Confirm                  Disagreement
         |                           |
         v                           v
-Return Completed             DisputeStatus = Open
+Return Completed          DisputeStatus = Open
         |                           |
         v                           v
-Request = Returned            Admin Reviews Case
+Request = Returned          Admin Reviews Case
                                     |
                                     v
-                               Admin Resolves
+                              Admin Resolves
                                     |
                                     v
-                        Store Decision and Explanation
+                     Store Decision and Explanation
                                     |
                                     v
-                          DisputeStatus = Resolved
+                         DisputeStatus = Resolved
+                                    |
+                                    v
+                       Explicit Admin Finalization
+                                    |
+                                    v
+                    CompletedAt and FinalizedByAdminId
+                                    |
+                                    v
+                          Request = Returned
 ```
 
-**Open policy requiring a final decision:**
+**Administrator dispute resolution and finalization policy:**
 
-The exact circumstances in which a dispute may be opened, including whether it is allowed after both parties have confirmed the return, must be finalized before implementing the final return workflow.
+Resolving a dispute and completing a return are two separate operations.
 
-The structured outcome of an administrator's resolution is also still an open decision.
+`ResolveDispute()`:
+
+- Is allowed only for an open dispute.
+- Requires an authorized administrator.
+- Requires a non-empty resolution note.
+- Stores ResolvedByAdminId, ResolutionNote, and ResolvedAt.
+- Changes DisputeStatus to Resolved.
+- Does not automatically complete the return.
+
+`FinalizeReturnByAdmin()`:
+
+- Is allowed only for an authorized administrator.
+- Requires DisputeStatus to be Resolved.
+- Must reject an already completed return.
+- Sets FinalizedByAdminId.
+- Sets CompletedAt.
+- Allows administrative finalization even if one or both parties have not confirmed the return.
+
+Administrator finalization must preserve all existing confirmation timestamps and dispute information.
+
+After completion, additional party confirmations and further dispute actions must be rejected.
+
+The Application layer must update the borrowing request to Returned and the equipment availability to Available consistently with the finalization operation.
+
+These related changes must be saved in one appropriate transaction.
+
+The database foreign key verifies that FinalizedByAdminId references an existing user. It does not verify the user's Admin role. That authorization check belongs in the Application layer and Domain business logic.
 
 ---
 
@@ -434,13 +568,13 @@ The structured outcome of an administrator's resolution is also still an open de
 
 **Purpose:** Stores image references associated with equipment listings.
 
-| Column | SQL Type | Nullable | Constraints |
-|---|---|---|---|
-| ImageId | int | No | Primary Key, Identity |
-| EquipmentId | int | No | FK → EQUIPMENT.EquipmentId |
-| ImageUrl | nvarchar(500) | No | Required |
-| DisplayOrder | int | No | Required, >= 0 |
-| UploadedAt | datetime2 | No | Required |
+| Column       | SQL Type      | Nullable | Constraints                |
+| ------------ | ------------- | -------- | -------------------------- |
+| ImageId      | int           | No       | Primary Key, Identity      |
+| EquipmentId  | int           | No       | FK → EQUIPMENT.EquipmentId |
+| ImageUrl     | nvarchar(500) | No       | Required                   |
+| DisplayOrder | int           | No       | Required, >= 0             |
+| UploadedAt   | datetime2     | No       | Required                   |
 
 **Business rules:**
 
@@ -458,12 +592,12 @@ The structured outcome of an administrator's resolution is also still an open de
 
 **Image count policy:**
 
-| Rule | Value |
-|---|---:|
-| Minimum images per equipment | 1 |
-| Maximum images per equipment | 4 |
-| Draft listings | Not supported |
-| Image required at creation | Yes |
+| Rule                         |         Value |
+| ---------------------------- | ------------: |
+| Minimum images per equipment |             1 |
+| Maximum images per equipment |             4 |
+| Draft listings               | Not supported |
+| Image required at creation   |           Yes |
 
 **Important implementation note:**
 
@@ -475,18 +609,19 @@ The Application layer must enforce these limits using transactional logic and ap
 
 ## 6. Relationships
 
-| Parent | Child | Relationship | Description |
-|---|---|---|---|
-| USER | EQUIPMENT | One-to-Many | A user can own multiple equipment listings |
-| USER | BORROWING_REQUEST | One-to-Many | A user can submit multiple borrowing requests |
-| USER | USER | Self-referencing | A user can reference the administrator who suspended them |
-| CATEGORY | EQUIPMENT | One-to-Many | A category can contain multiple equipment listings |
-| EQUIPMENT | BORROWING_REQUEST | One-to-Many | Equipment can have multiple historical requests |
-| EQUIPMENT | EQUIPMENT_IMAGE | One-to-Many | Equipment can have multiple images |
-| BORROWING_REQUEST | HANDOVER_RECORD | One-to-Zero-or-One | A request can have at most one handover record |
-| BORROWING_REQUEST | RETURN_RECORD | One-to-Zero-or-One | A request can have at most one return record |
-| USER | EQUIPMENT | One-to-Many | A user can remove multiple equipment listings |
-| USER | RETURN_RECORD | One-to-Many | An administrator can resolve multiple disputes |
+| Parent            | Child             | Relationship       | Description                                               |
+| ----------------- | ----------------- | ------------------ | --------------------------------------------------------- |
+| USER              | EQUIPMENT         | One-to-Many        | A user can own multiple equipment listings                |
+| USER              | BORROWING_REQUEST | One-to-Many        | A user can submit multiple borrowing requests             |
+| USER              | USER              | Self-referencing   | A user can reference the administrator who suspended them |
+| CATEGORY          | EQUIPMENT         | One-to-Many        | A category can contain multiple equipment listings        |
+| EQUIPMENT         | BORROWING_REQUEST | One-to-Many        | Equipment can have multiple historical requests           |
+| EQUIPMENT         | EQUIPMENT_IMAGE   | One-to-Many        | Equipment can have multiple images                        |
+| BORROWING_REQUEST | HANDOVER_RECORD   | One-to-Zero-or-One | A request can have at most one handover record            |
+| BORROWING_REQUEST | RETURN_RECORD     | One-to-Zero-or-One | A request can have at most one return record              |
+| USER              | EQUIPMENT         | One-to-Many        | A user can remove multiple equipment listings             |
+| USER              | RETURN_RECORD     | One-to-Many        | An administrator can resolve multiple disputes            |
+| USER              | RETURN_RECORD     | One-to-Many        | An administrator can finalize multiple returns            |
 
 ### Foreign key relationships
 
@@ -498,6 +633,7 @@ The Application layer must enforce these limits using transactional logic and ap
 - HANDOVER_RECORD.RequestId → BORROWING_REQUEST.RequestId
 - RETURN_RECORD.RequestId → BORROWING_REQUEST.RequestId
 - RETURN_RECORD.ResolvedByAdminId → USER.UserId
+- RETURN_RECORD.FinalizedByAdminId → USER.UserId
 - EQUIPMENT_IMAGE.EquipmentId → EQUIPMENT.EquipmentId
 - USER.SuspendedByUserId → USER.UserId
 
@@ -530,21 +666,28 @@ The following unique constraints must be implemented:
 Recommended SQL CHECK constraints:
 
 **USER**
+
 - Role must be Student or Admin.
 
 **EQUIPMENT**
+
 - AvailabilityStatus must be Available or OnLoan.
 
 **BORROWING_REQUEST**
+
 - Status must be one of Pending, Approved, Rejected, Cancelled, HandedOver, Returned.
 - RequestedDurationDays must be greater than zero.
 - ApprovedDurationDays must be null or greater than zero.
 
 **RETURN_RECORD**
+
 - DisputeStatus must be None, Open, or Resolved.
+- DisputeReason must be null or no longer than 500 characters.
+- ResolutionNote must be null or no longer than 1,000 characters.
 - Dispute consistency fields must follow the rules in Section 5.6.
 
 **EQUIPMENT_IMAGE**
+
 - DisplayOrder must be greater than or equal to zero.
 
 Cross-table rules and authorization must be enforced by the Application layer.
@@ -566,9 +709,22 @@ ON BORROWING_REQUEST (EquipmentId)
 WHERE Status IN (N'Approved', N'HandedOver');
 ```
 
-This index must be implemented through EF Core configuration and migrations.
+This index allows multiple historical requests for the same equipment, provided that no more than one request is in an active status at a time.
+
+The index must be implemented through EF Core configuration and migrations.
 
 The Application layer must handle unique-index violations gracefully when concurrent requests are processed.
+
+**Important implementation verification:**
+
+The actual EF Core model and generated migration must be inspected to confirm:
+
+- The index is unique.
+- EquipmentId is the indexed column.
+- The filter includes exactly Approved and HandedOver.
+- The database migration creates the expected SQL Server filtered index.
+
+The index must not be described as protecting Pending requests unless the actual filter is changed accordingly.
 
 ### 7.5 Recommended Supporting Indexes
 
@@ -583,8 +739,21 @@ Initial candidates:
 - BORROWING_REQUEST.EquipmentId
 - BORROWING_REQUEST.Status
 - EQUIPMENT_IMAGE.EquipmentId
+- RETURN_RECORD.ResolvedByAdminId
+- RETURN_RECORD.FinalizedByAdminId
+- RETURN_RECORD.DisputeStatus
 
 Avoid creating unnecessary indexes without considering write overhead and query requirements.
+
+### 7.6 RowVersion Mapping
+
+The RowVersion properties on EQUIPMENT and BORROWING_REQUEST must map to SQL Server's native `rowversion` column type.
+
+The properties must be configured as concurrency tokens through EF Core.
+
+A rowversion value is generated and updated by SQL Server whenever its associated row is updated.
+
+It is not a normal application-generated timestamp and must not be manually assigned by application code.
 
 ---
 
@@ -594,18 +763,19 @@ The database must preserve historical borrowing information.
 
 Initial delete behavior:
 
-| Relationship | Recommended Behavior |
-|---|---|
-| USER → EQUIPMENT | Restrict physical deletion |
-| USER → BORROWING_REQUEST | Restrict physical deletion |
-| CATEGORY → EQUIPMENT | Restrict physical deletion |
-| EQUIPMENT → BORROWING_REQUEST | Restrict physical deletion |
-| EQUIPMENT → EQUIPMENT_IMAGE | Explicitly manage image deletion |
-| BORROWING_REQUEST → HANDOVER_RECORD | Restrict physical deletion |
-| BORROWING_REQUEST → RETURN_RECORD | Restrict physical deletion |
-| USER → USER suspension reference | SetNull when permitted |
-| USER → RETURN_RECORD resolution reference | Restrict physical deletion |
-| USER → EQUIPMENT removal reference | Restrict physical deletion |
+| Relationship                                | Recommended Behavior             |
+| ------------------------------------------- | -------------------------------- |
+| USER → EQUIPMENT                            | Restrict physical deletion       |
+| USER → BORROWING_REQUEST                    | Restrict physical deletion       |
+| CATEGORY → EQUIPMENT                        | Restrict physical deletion       |
+| EQUIPMENT → BORROWING_REQUEST               | Restrict physical deletion       |
+| EQUIPMENT → EQUIPMENT_IMAGE                 | Explicitly manage image deletion |
+| BORROWING_REQUEST → HANDOVER_RECORD         | Restrict physical deletion       |
+| BORROWING_REQUEST → RETURN_RECORD           | Restrict physical deletion       |
+| USER → USER suspension reference            | SetNull when permitted           |
+| USER → RETURN_RECORD resolution reference   | Restrict physical deletion       |
+| USER → RETURN_RECORD finalization reference | Restrict physical deletion       |
+| USER → EQUIPMENT removal reference          | Restrict physical deletion       |
 
 **General rules:**
 
@@ -616,6 +786,7 @@ Initial delete behavior:
 - Handover and return records must remain available for historical tracking.
 - Administrator actions must preserve relevant historical information.
 - User records referenced by historical transactions must not be physically deleted without a defined retention policy.
+- An administrator's removal of equipment must not be confused with the physical return of borrowed equipment.
 
 All EF Core delete behaviors must be configured explicitly. Do not rely on provider defaults.
 
@@ -635,10 +806,19 @@ Purpose:
 - Detect concurrent updates.
 - Prevent accidental overwriting of another user's changes.
 - Support optimistic concurrency control.
+- Reduce the risk of conflicting borrowing status changes.
 
-EF Core must configure RowVersion as a concurrency token using the SQL Server rowversion column type.
+**Implementation requirements:**
 
-A concurrency conflict must be handled by the Application layer and returned to the client in a controlled manner.
+- RowVersion must use the SQL Server `rowversion` column type.
+- EF Core must configure the property as a concurrency token.
+- SQL Server generates the value automatically.
+- Application code must not generate or manually update the RowVersion value.
+- EF Core must include the original RowVersion in update and delete concurrency checks.
+- A conflicting update must result in a concurrency exception.
+- The Application layer must handle concurrency conflicts and return a controlled response to the client.
+
+A rowversion value is a database-generated binary version marker. It is not a date or time value.
 
 ### 9.2 Transactional Operations
 
@@ -649,10 +829,14 @@ The following operations require appropriate transaction handling:
 - Removing an image while respecting the minimum of one.
 - Approving borrowing requests.
 - Preventing multiple active borrowings for the same equipment.
+- Cancelling an approved borrowing request and releasing its active reservation.
 - Completing a handover.
 - Completing a return.
 - Resolving a return dispute.
+- Finalizing a disputed return administratively.
 - Updating equipment availability consistently with borrowing status.
+
+The Application layer must ensure that related database changes are committed together or rolled back together when an operation fails.
 
 ### 9.3 Timestamps
 
@@ -676,10 +860,13 @@ The application must not trust client-provided timestamps for security-sensitive
 - Soft-deleted equipment must not appear in normal public listings.
 - Administrative actions must preserve audit information.
 - Only authorized administrators may resolve return disputes.
+- Only authorized administrators may finalize disputed returns.
 - Only authorized administrators may perform administrative equipment removal.
 - Users must not modify another user's records without authorization.
 - Email addresses and phone numbers must be validated and normalized before storage.
 - Database credentials must follow least-privilege principles.
+- Environment variables and local secrets must be kept outside source control.
+- Docker Compose configuration must not expose production credentials or secrets.
 
 ---
 
@@ -703,12 +890,23 @@ Use separate `IEntityTypeConfiguration<TEntity>` classes instead of placing all 
 - Configure primary keys and foreign keys explicitly.
 - Configure delete behaviors explicitly.
 - Configure unique indexes and check constraints.
-- Configure RowVersion for concurrency.
+- Configure RowVersion for SQL Server concurrency.
+- Configure the active-borrowing filtered unique index.
+- Configure FinalizedByAdminId as a nullable foreign key to USER.UserId.
 - Keep database configuration separate from domain entities where appropriate.
 - Use migrations for all schema changes.
 - Test migrations against SQL Server.
 - Avoid unnecessary duplication of business rules.
 - Do not maintain a second competing set of table-creation SQL scripts.
+- Keep Docker Compose configuration aligned with the actual database and application requirements.
+
+**Migration policy:**
+
+- Existing migrations must not be modified after they have been applied to shared environments.
+- New schema changes must be introduced through new migrations.
+- Migration files and the EF Core model snapshot must remain synchronized.
+- Migrations must be reviewed before being applied to the database.
+- Both migration application and rollback behavior must be tested where practical.
 
 ---
 
@@ -716,23 +914,32 @@ Use separate `IEntityTypeConfiguration<TEntity>` classes instead of placing all 
 
 ### 12.1 Confirmed Requirements
 
-| Decision | Value |
-|---|---|
-| PhoneNumber required | Yes |
-| PhoneNumber unique | Yes, after normalization |
-| Email unique | Yes |
-| Minimum equipment images | 1 |
-| Maximum equipment images | 4 |
-| Image required at equipment creation | Yes |
-| Draft equipment listings | Not supported |
-| Administrator can remove equipment during active borrowing | Yes |
-| Equipment removal behavior | Soft deletion |
-| Return disagreement resolution | Administrator resolves dispute |
-| Dispute information | Stored in RETURN_RECORD |
-| Dispute resolution administrator | ResolvedByAdminId |
-| Dispute resolution details | ResolutionNote and ResolvedAt |
-| Active borrowing statuses | Approved and HandedOver |
-| Database schema management | EF Core Migrations |
+| Decision                                                   | Value                            |
+| ---------------------------------------------------------- | -------------------------------- |
+| PhoneNumber required                                       | Yes                              |
+| PhoneNumber unique                                         | Yes, after normalization         |
+| Email unique                                               | Yes                              |
+| Minimum equipment images                                   | 1                                |
+| Maximum equipment images                                   | 4                                |
+| Image required at equipment creation                       | Yes                              |
+| Draft equipment listings                                   | Not supported                    |
+| Administrator can remove equipment during active borrowing | Yes                              |
+| Owner can remove equipment during active borrowing         | No                               |
+| Equipment removal behavior                                 | Soft deletion                    |
+| Pending request cancellation                               | Allowed                          |
+| Approved request cancellation                              | Allowed before handover          |
+| Cancellation after handover                                | Not allowed                      |
+| Return disagreement resolution                             | Administrator resolves dispute   |
+| Dispute information                                        | Stored in RETURN_RECORD          |
+| Dispute reason maximum length                              | 500 characters                   |
+| Resolution note maximum length                             | 1,000 characters                 |
+| Dispute resolution administrator                           | ResolvedByAdminId                |
+| Administrator finalization administrator                   | FinalizedByAdminId               |
+| Administrator finalization                                 | Allowed after dispute resolution |
+| Active borrowing statuses                                  | Approved and HandedOver          |
+| Database schema management                                 | EF Core Migrations               |
+| Standard local setup                                       | Docker Compose                   |
+| Concurrency strategy                                       | SQL Server rowversion            |
 
 ### 12.2 Open Decisions
 
@@ -748,15 +955,28 @@ The following decisions still require confirmation:
 
 These decisions must be recorded before implementing the related application rules.
 
-### 12.3 Implementation Alignment Items
+### 12.3 Implementation Alignment and Verification Items
 
-The following differences between the current Domain code and this design must be resolved:
+The following items must be verified against the actual implementation before this document is considered fully aligned:
 
-- ReturnRecord currently allows 2000 characters for DisputeReason and ResolutionNote. This document specifies 500 and 1000.
-- Equipment.Remove currently blocks removal while OnLoan. The approved requirement allows administrator removal during active borrowing.
-- Equipment image count is not yet enforced transactionally.
-- Several cross-entity authorization rules are not implemented in the Domain entities and must be handled in Application services.
-- RowVersion properties exist in Domain, but SQL Server rowversion mapping is not yet configured.
+- The `ReturnRecord` Domain validation must enforce a maximum of 500 characters for DisputeReason and 1,000 characters for ResolutionNote.
+- The RETURN_RECORD EF Core configuration must enforce the matching maximum lengths and appropriate check constraints.
+- The administrator finalization field `FinalizedByAdminId` must be mapped as a nullable foreign key to USER.UserId.
+- The `AddAdminReturnFinalization` migration must add the nullable column, index, and foreign key with Restrict delete behavior.
+- Owner equipment removal must reject equipment currently OnLoan.
+- Authorized administrator removal must allow soft removal even when equipment is OnLoan.
+- Administrator authorization must be verified in the Application/API layer.
+- Approved request cancellation must release the active reservation consistently.
+- Cancellation must not be allowed after handover.
+- Equipment availability must be updated consistently with handover and return operations.
+- Administrative return finalization must update ReturnRecord, BorrowingRequest, and Equipment consistently in one transaction.
+- RowVersion properties must be configured as SQL Server rowversion concurrency tokens in EF Core.
+- The active-borrowing filtered unique index must be verified in EF Core configuration and generated migrations.
+- Equipment image count must be enforced transactionally.
+- Cross-entity authorization rules must be handled by Application services.
+- Docker Compose configuration, database environment variables, and migration workflow must be tested.
+
+A successful Domain unit-test run does not, by itself, prove that EF Core mappings, migrations, SQL Server constraints, or Application transactions are correct. These require database integration testing.
 
 ---
 
@@ -772,8 +992,10 @@ The current Database Foundation phase includes:
 - Database constraints and indexes.
 - Concurrency mapping.
 - Initial migration.
+- Subsequent schema migrations.
 - SQL Server schema verification.
 - Database integration tests.
+- Docker Compose database environment.
 
 It does not itself implement:
 
@@ -788,10 +1010,11 @@ These will be handled in separate development phases.
 
 ## 14. Change History
 
-| Version | Date | Author | Description | Status |
-
-| 1.0 | 2026-11-19 | Mohamed Hammoud | Initial database design based on the approved ER model. | Draft |
-| 1.1 | 2026-11-19 | Mohamed Hammoud | Added unique phone number, return dispute resolution fields, administrator resolution relationship, equipment image limits, direct equipment creation, and administrator removal during active borrowing. | Draft |
+| Version | Date       | Author          | Description                                                                                                                                                                                                                                                    | Status |
+| ------- | ---------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1.0     | 2026-11-19 | Mohamed Hammoud | Initial database design based on the approved ER model.                                                                                                                                                                                                        | Draft  |
+| 1.1     | 2026-11-19 | Mohamed Hammoud | Added unique phone number, return dispute resolution fields, administrator resolution relationship, equipment image limits, direct equipment creation, and administrator removal during active borrowing.                                                      | Draft  |
+| 1.2     | 2026-11-22 | Mohamed Hammoud | Updated Docker Compose as the standard local setup, corrected dispute field limits, clarified cancellation and administrator removal policies, documented administrator return finalization, and clarified RowVersion and active-borrowing index requirements. | Draft  |
 
 ---
 

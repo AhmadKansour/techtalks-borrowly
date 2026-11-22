@@ -63,8 +63,19 @@ public class ReturnRecordConfiguration
         builder.Property(r => r.ResolvedAt)
             .HasColumnType("datetime2");
 
+        
+        // Admin Finalization
+        builder.Property(r => r.FinalizedByAdminId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(r => r.FinalizedByAdminId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+
         // Indexes
         builder.HasIndex(r => r.ResolvedByAdminId);
         builder.HasIndex(r => r.DisputeStatus);
+        builder.HasIndex(r => r.FinalizedByAdminId);
     }
 }
