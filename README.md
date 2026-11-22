@@ -218,6 +218,7 @@ Open:
 ```text
 http://localhost:5173
 ```
+## Database Setup
 
 Configure `VITE_API_BASE_URL` for the local backend address when API integration is used.
 
@@ -262,6 +263,79 @@ Workflow file:
 Changes must pass the CI checks before they are considered ready for merging.
 
 Automated deployment is not configured yet.
+## Running with Docker
+
+Borrowly can also be run using Docker Compose. This option starts the frontend, backend, and SQL Server database together.
+
+### Prerequisites
+
+- Docker Desktop installed and running.
+- Docker Compose available.
+
+### Setup
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/AhmadKansour/techtalks-borrowly.git
+   cd techtalks-borrowly
+   ```
+
+2. Create your environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Open `.env` and set a strong SQL Server password for `MSSQL_SA_PASSWORD`.
+
+4. Start the application:
+
+   ```bash
+   docker compose up --build
+   ```
+
+### Application URLs
+
+| Service               | URL                                       |
+| --------------------- | ----------------------------------------- |
+| Frontend              | http://localhost:5173                     |
+| Backend API           | http://localhost:8080                     |
+| Database Health Check | http://localhost:8080/api/database-health |
+
+### Useful Docker Commands
+
+Stop the containers:
+
+```bash
+docker compose down
+```
+
+Start the containers again:
+
+```bash
+docker compose up -d
+```
+
+View running containers:
+
+```bash
+docker compose ps
+```
+
+View application logs:
+
+```bash
+docker compose logs -f
+```
+~
+Stop containers and remove the database volume:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The `-v` option deletes the persistent SQL Server data volume. Use it only when you intentionally want to remove the Docker database data.
 
 ## GitHub Collaboration Workflow
 
@@ -303,14 +377,16 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 
 ## Current Project Status
 
+
 **Completed infrastructure:**
 
 - React frontend and ASP.NET Core Web API project setup.
 - .NET solution and dependency configuration.
-- SQL Server database infrastructure.
+- SQL Server database infrastructure configured.
 - Entity Framework Core SQL Server integration.
 - Database entities and configurations.
 - Initial EF Core migration.
+- Administrator return-finalization migration created.
 - Database setup automation for Windows.
 - Domain and Infrastructure test projects.
 - Docker configuration for application services and database migrations.
@@ -320,9 +396,10 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 
 - Application feature implementation.
 - Frontend and backend integration.
+- Database migration and runtime verification.
 - Team environment verification.
-<<<<<<< HEAD
+
 - Development sprint planning and implementation
-=======
+
 - Development sprint planning and implementation.
->>>>>>> fc1cc2fcb5aca4522ed5dc22f1d9913da98f38c3
+ fc1cc2fcb5aca4522ed5dc22f1d9913da98f38c3
