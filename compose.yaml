@@ -48,7 +48,7 @@ services:
     restart: "no"
 
   # ASP.NET Core backend
-    backend:
+  backend:
     build:
       context: .
       dockerfile: backend/Borrowly.Api/Dockerfile
