@@ -1,3 +1,4 @@
+
 name: Borrowly CI
 
 on:
@@ -5,10 +6,12 @@ on:
     branches:
       - main
       - "feature/**"
+      - "fix/**"
 
   pull_request:
     branches:
       - main
+      - "feature/**"
 
 permissions:
   contents: read
@@ -55,7 +58,7 @@ jobs:
         ports:
           - 1433:1433
         options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Borrowly_CI_2026!Secure' -Q 'SELECT 1' || exit 1"
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Borrowly_CI_2026!Secure' -b -Q 'SELECT 1' -o /dev/null"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 20
