@@ -3,7 +3,7 @@
 
 **Author:** Mohamed Hammoud  
 **Last Updated:** 2026-11-22  
-**Status:** Implemented — Verification Pending
+**Status:** Implemented Database Foundation — Verification Pending
 
 ## 1. Overview
 
@@ -11,23 +11,29 @@ Borrowly uses Microsoft SQL Server with Entity Framework Core 10 to manage appli
 
 The database schema is defined and maintained through EF Core migrations. Entity configurations are maintained in the Infrastructure project.
 
+Docker Compose is the standard local development environment. SQL Server Express is an optional alternative for developers who prefer a locally installed database.
+
 | Component | Technology |
 | --- | --- |
 | Database | BorrowlyDb |
-| Database Engine | Microsoft SQL Server |
-| Local Database Options | SQL Server Express or SQL Server 2022 via Docker |
+| Database Engine | Microsoft SQL Server 2022 |
+| Standard Local Setup | Docker Compose |
+| Alternative Local Setup | SQL Server Express |
 | Backend | ASP.NET Core / .NET 10 |
 | ORM | Entity Framework Core 10 |
-| Database Authentication | Windows Authentication (local SQL Express) or SQL Server Authentication (Docker) |
+| Docker Database Authentication | SQL Server Authentication |
+| Optional Local Authentication | Windows Authentication |
 | Schema Management | EF Core Migrations |
+
+The database foundation has been implemented in source code. Successful database startup, migration execution, constraints, and integration tests must be verified before the environment is considered fully validated.
 
 ## 2. Documentation Structure
 
 | File | Description |
 | --- | --- |
-| `DATABASE_DESIGN.md` | Database design, entities, columns, relationships, constraints, indexes, and design decisions |
-| `DATABASE_SETUP.md` | Local SQL Server setup, connection configuration, migrations, and API startup |
-| `DATABASE_TESTING.md` | Database testing strategy, test cases, and execution history |
+| `DATABASE_DESIGN.md` | Database design, entities, relationships, constraints, indexes, business rules, and decisions |
+| `DATABASE_SETUP.md` | Database environment setup, configuration, and migration instructions |
+| `DATABASE_TESTING.md` | Database testing strategy, test cases, and execution status |
 | `ER_MODEL.png` | Entity Relationship Model |
 
 ## 3. Database Schema
@@ -42,7 +48,16 @@ The database contains seven core tables:
 6. `HANDOVER_RECORD`
 7. `RETURN_RECORD`
 
-The schema supports user accounts, equipment listings, categories, borrowing workflows, handover records, and return records.
+The schema supports:
+
+- User accounts and administrator roles.
+- Equipment listings and categories.
+- Equipment images.
+- Borrowing requests and approval workflows.
+- Handover confirmations.
+- Return confirmations and disputes.
+- Administrator dispute resolution and return finalization.
+- Equipment soft deletion and borrowing history preservation.
 
 ### ER Model
 
@@ -63,19 +78,23 @@ backend/
         └── Migrations/
             ├── 20261120125608_InitialCreate.cs
             ├── 20261120125608_InitialCreate.Designer.cs
+            ├── 20261122175922_AddAdminReturnFinalization.cs
+            ├── 20261122175922_AddAdminReturnFinalization.Designer.cs
             └── BorrowlyDbContextModelSnapshot.cs
 ```
 
 Main components:
 
-- **BorrowlyDbContext:** Defines database access and DbSets.
+- **BorrowlyDbContext:** Defines database access and entity sets.
 - **Entity Configurations:** Define table mappings, relationships, indexes, and constraints.
 - **Migrations:** Track and apply database schema changes.
 - **Model Snapshot:** Stores the current EF Core model representation.
 
+The `AddAdminReturnFinalization` migration introduces the nullable `FinalizedByAdminId` field in `RETURN_RECORD`, its index, and its foreign-key relationship to `USER`.
+
 ## 5. Database Features
 
-The implementation includes:
+The database implementation includes:
 
 - Seven core database tables.
 - Primary and foreign keys.
@@ -83,46 +102,150 @@ The implementation includes:
 - Check constraints.
 - Explicit foreign-key delete behaviors.
 - Equipment soft deletion.
-- SQL Server RowVersion concurrency handling.
+- SQL Server `rowversion` concurrency mapping.
 - Entity validation and persistence.
-- Database migration support.
+- EF Core migrations.
+- Return dispute tracking and administrator finalization.
+- A filtered unique index to prevent multiple active borrowing requests for the same equipment.
 
-Some business rules, database constraints, and integration behavior remain under review and require testing before the implementation is considered fully verified.
+### Active Borrowing Protection
+
+An active borrowing request has one of these statuses:
+
+- `Approved`
+- `HandedOver`
+
+A filtered unique index on `BORROWING_REQUEST.EquipmentId` prevents multiple requests for the same equipment from simultaneously having an active status.
+
+Pending, Rejected, Cancelled, and Returned requests are not included in this active-borrowing filter.
+
+The index must be verified against a running SQL Server database, including concurrent approval scenarios.
+
+### Concurrency
+
+The `EQUIPMENT` and `BORROWING_REQUEST` tables use SQL Server `rowversion` columns.
+
+These columns support optimistic concurrency control. The Application layer must handle concurrency exceptions appropriately.
+
+### Business Logic Responsibilities
+
+Database constraints alone do not implement every business rule.
+
+The Application/API layer must enforce:
+
+- Authentication and authorization.
+- Ownership checks.
+- Administrator-only operations.
+- Borrowing lifecycle consistency.
+- Equipment image limits.
+- Transactional handover and return completion.
+- Consistent equipment availability updates.
+- Appropriate handling of database constraint violations.
 
 ## 6. Local Development Setup
 
-### Prerequisites
+### Option A — Docker Compose (Standard Setup)
 
-For local SQL Server Express development, install and configure:
+Docker Compose is the recommended setup for all Borrowly developers.
+
+#### Prerequisites
+
+- Docker Desktop installed and running.
+- Docker Compose available through the Docker CLI.
+- Sufficient permissions to run Docker commands.
+- A local `.env` file containing the required environment variables.
+
+The .NET 10 SDK is also required when building, testing, or running the backend directly on the host machine.
+
+#### Configure Environment Variables
+
+From the repository root, create a local `.env` file using `.env.example`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and replace any placeholder SQL Server password with a strong local development password.
+
+**Important:** Never commit `.env`, passwords, or production credentials to GitHub.
+
+#### Start the Environment
+
+From the repository root:
+
+```powershell
+docker compose up --build -d
+```
+
+The Docker Compose configuration defines these services:
+
+| Service | Purpose |
+| --- | --- |
+| `db` | SQL Server 2022 database |
+| `migrate` | Applies EF Core database migrations |
+| `backend` | ASP.NET Core Web API |
+| `frontend` | React/Vite development server |
+| `tests` | Optional infrastructure integration tests |
+
+#### Check Container Status
+
+```powershell
+docker compose ps -a
+```
+
+#### Inspect Database Logs
+
+```powershell
+docker compose logs db
+```
+
+#### Inspect Migration Logs
+
+```powershell
+docker compose logs migrate
+```
+
+#### Inspect Backend Logs
+
+```powershell
+docker compose logs backend
+```
+
+Verify that SQL Server becomes healthy, migrations complete successfully, and the backend starts without database connection errors.
+
+The configured development ports are:
+
+| Service | Port |
+| --- | --- |
+| SQL Server | 1433 |
+| Backend API | 8080 |
+| React Frontend | 5173 |
+
+Actual port availability depends on the running Docker Compose configuration and local port conflicts.
+
+#### Stop the Environment
+
+```powershell
+docker compose down
+```
+
+This stops and removes the Compose containers and network. It does not normally delete named volumes.
+
+**Warning:** Do not run `docker compose down -v` unless you intentionally want to delete the persisted database volume.
+
+### Option B — SQL Server Express (Alternative Setup)
+
+Developers who cannot use Docker may configure a local SQL Server Express instance.
+
+Additional requirements:
 
 - .NET 10 SDK.
 - SQL Server Express or another compatible SQL Server instance.
-- `sqlcmd`.
+- Appropriate database permissions.
+- `sqlcmd` for command-line verification, if desired.
 - Repository-local .NET tools.
 
-Verify the SDK:
-
-```powershell
-dotnet --version
-```
-
-Verify SQL Server Express:
-
-```powershell
-sqlcmd -S ".\SQLEXPRESS" -E -C -Q "SELECT @@VERSION;"
-```
-
-### Connection String
-
-Configure `DefaultConnection` in the API configuration.
-
-For local development, the connection string can be configured in:
-
-```text
-backend/Borrowly.Api/appsettings.Development.json
-```
-
-Example local development configuration:
+Example local development connection string:
 
 ```json
 {
@@ -132,47 +255,120 @@ Example local development configuration:
 }
 ```
 
-Use your local SQL Server instance name if it differs.
+The connection string can be configured through the application's development configuration or environment variables.
 
-Do not commit passwords, production credentials, or other sensitive connection strings.
+Use your actual SQL Server instance name if it differs from `.\SQLEXPRESS`.
 
-### Docker-Based Development
+Windows Authentication in this example applies to the optional local SQL Server setup, not the standard Docker Compose environment.
 
-Borrowly also provides a Docker Compose environment.
+`TrustServerCertificate=True` is intended for local development. Production environments should use properly trusted certificates.
 
-Docker is an alternative to installing SQL Server Express locally.
+## 7. Restore and Build
 
-Prerequisites:
+For development directly on the host machine, run the following commands from the repository root.
 
-- Docker Desktop with Docker Compose.
-- A running Docker engine.
-- A local `.env` file containing the required SQL Server password.
+Restore local .NET tools:
 
-From the repository root:
+```powershell
+dotnet tool restore
+```
 
-1. Copy `.env.example` to `.env`.
-2. Replace `REPLACE_WITH_STRONG_LOCAL_PASSWORD` with a strong local password.
-3. Ensure Docker Desktop is running.
-4. Start the services:
+Verify the EF Core CLI:
+
+```powershell
+dotnet ef --version
+```
+
+Restore the solution:
+
+```powershell
+dotnet restore .\Borrowly.slnx
+```
+
+Build the solution:
+
+```powershell
+dotnet build .\Borrowly.slnx
+```
+
+A successful build must be confirmed from the command output. The presence of source files alone does not prove that the solution builds.
+
+## 8. Database Migrations
+
+EF Core migrations are the source of truth for the database schema.
+
+### Existing Migrations
+
+The repository contains:
+
+1. `InitialCreate` — Creates the initial database schema.
+2. `AddAdminReturnFinalization` — Adds administrator return-finalization tracking.
+
+Do not recreate an existing migration.
+
+### Apply Migrations — Docker
+
+The Docker Compose `migrate` service is configured to apply EF Core migrations.
+
+Start the environment:
 
 ```powershell
 docker compose up --build -d
 ```
 
-The Compose configuration defines the following services:
-
-| Service | Purpose |
-| --- | --- |
-| `db` | SQL Server 2022 database |
-| `migrate` | Applies EF Core migrations |
-| `backend` | ASP.NET Core Web API |
-| `frontend` | React/Vite development server |
-| `tests` | Optional infrastructure test service |
-
-Check container status:
+Inspect migration execution:
 
 ```powershell
-docker compose ps
+docker compose logs migrate
+```
+
+Verify successful completion before assuming that the database schema is up to date.
+
+### Apply Migrations — Local SQL Server
+
+For a locally configured SQL Server connection:
+
+```powershell
+dotnet ef database update --project .\backend\Borrowly.Infrastructure\Borrowly.Infrastructure.csproj --startup-project .\backend\Borrowly.Api\Borrowly.Api.csproj
+```
+
+This applies pending migrations using the configured connection string, provided the SQL Server account has sufficient permissions.
+
+### Create a New Migration
+
+After making and reviewing database model changes:
+
+```powershell
+dotnet ef migrations add MigrationName --project .\backend\Borrowly.Infrastructure\Borrowly.Infrastructure.csproj --startup-project .\backend\Borrowly.Api\Borrowly.Api.csproj --output-dir Persistence\Migrations
+```
+
+Replace `MigrationName` with a meaningful name describing the change.
+
+Review the generated migration before applying it.
+
+### Migration Rules
+
+- Do not manually maintain a competing database schema.
+- Do not edit migration history manually to hide errors.
+- Keep migrations and entity configurations synchronized.
+- Review schema changes before applying them to shared environments.
+- Do not modify migrations already applied to shared environments without an agreed migration strategy.
+- Verify migration execution and rollback behavior where practical.
+
+## 9. Verify the Database
+
+### Docker Environment
+
+Check the services:
+
+```powershell
+docker compose ps -a
+```
+
+Inspect SQL Server logs:
+
+```powershell
+docker compose logs db
 ```
 
 Inspect migration logs:
@@ -187,83 +383,11 @@ Inspect backend logs:
 docker compose logs backend
 ```
 
-The configured development ports are:
+These checks help identify startup, connectivity, and migration problems.
 
-| Service | Port |
-| --- | --- |
-| SQL Server | 1433 |
-| Backend API | 8080 |
-| React frontend | 5173 |
+### Optional Local SQL Server Express
 
-**Important:** Docker startup, SQL Server health checks, and migration execution must be tested before this environment is considered verified.
-
-## 7. Restore and Build
-
-Run commands from the repository root.
-
-Restore local tools:
-
-```powershell
-dotnet tool restore
-```
-
-Verify EF Core CLI:
-
-```powershell
-dotnet ef --version
-```
-
-Restore the API:
-
-```powershell
-dotnet restore .\backend\Borrowly.Api\Borrowly.Api.csproj
-```
-
-Build the solution:
-
-```powershell
-dotnet build .\Borrowly.slnx
-```
-
-## 8. Database Migrations
-
-EF Core migrations are the source of truth for the database schema.
-
-### Apply migrations
-
-For local development with a configured SQL Server connection:
-
-```powershell
-dotnet ef database update --project .\backend\Borrowly.Infrastructure\Borrowly.Infrastructure.csproj --startup-project .\backend\Borrowly.Api\Borrowly.Api.csproj
-```
-
-This creates `BorrowlyDb` if it does not exist and applies pending migrations, provided the configured SQL Server account has sufficient permissions.
-
-For Docker development, the `migrate` service is configured to apply migrations automatically.
-
-### Create a new migration
-
-After making and reviewing database model changes:
-
-```powershell
-dotnet ef migrations add MigrationName --project .\backend\Borrowly.Infrastructure\Borrowly.Infrastructure.csproj --startup-project .\backend\Borrowly.Api\Borrowly.Api.csproj --output-dir Persistence\Migrations
-```
-
-Replace `MigrationName` with a meaningful name describing the change.
-
-Review the generated migration before applying it.
-
-### Migration rules
-
-- Do not manually maintain a competing database schema.
-- Do not edit migration history manually to hide errors.
-- Keep migrations and model configurations synchronized.
-- Review schema changes before applying them to shared environments.
-- Verify that migrations succeed before merging database changes.
-
-## 9. Verify the Database
-
-The following commands use local SQL Server Express with Windows Authentication.
+The following commands apply only to a locally installed SQL Server Express instance with Windows Authentication.
 
 Check database status:
 
@@ -283,7 +407,7 @@ Check applied migrations:
 sqlcmd -S ".\SQLEXPRESS" -E -C -d BorrowlyDb -Q "SELECT * FROM __EFMigrationsHistory;"
 ```
 
-When using Docker, connect to the SQL Server instance configured by Docker Compose instead of the local SQL Express instance.
+These commands must not be used to verify the Docker database unless the connection arguments are changed to target the Docker SQL Server instance.
 
 ## 10. Database Integration Tests
 
@@ -293,9 +417,9 @@ Test project:
 tests/Borrowly.Infrastructure.Tests/
 ```
 
-The project uses xUnit, EF Core, and SQL Server.
+The project uses xUnit, Entity Framework Core, and SQL Server.
 
-Implemented test code covers:
+Implemented test code covers areas including:
 
 - Database connection and migration verification.
 - Entity insertion and retrieval.
@@ -307,21 +431,27 @@ Implemented test code covers:
 
 These tests must be executed successfully before their results can be considered verified.
 
-Additional testing is needed for critical business scenarios, including prevention of overlapping active borrowing requests.
+Additional important scenarios include:
+
+- Preventing multiple active borrowings for the same equipment.
+- Handling concurrent approval attempts.
+- Allowing a new active borrowing after cancellation.
+- Verifying administrator return-finalization persistence.
+- Verifying migration application against SQL Server.
 
 ### Test Database Safety
 
-Integration tests use a unique temporary SQL Server database rather than the development database.
+Infrastructure integration tests use a separate temporary SQL Server database.
 
-Configure the test connection for local SQL Server Express:
+Never configure tests to use the shared development database, staging database, or production database.
+
+For optional local SQL Server Express testing:
 
 ```powershell
 $env:BORROWLY_TEST_BASE_CONNECTION_STRING = "Server=.\SQLEXPRESS;Database=master;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;"
 ```
 
-The test fixture creates a uniquely named database and attempts to clean it up after testing.
-
-**Important:** Never configure the test connection to use `BorrowlyDb` or a shared production database.
+The test fixture is designed to create a uniquely named database and clean it up after testing.
 
 ### Run Infrastructure Integration Tests
 
@@ -331,31 +461,27 @@ dotnet test .\tests\Borrowly.Infrastructure.Tests\Borrowly.Infrastructure.Tests.
 
 ### Run All Solution Tests
 
-From the repository root:
-
 ```powershell
 dotnet test .\Borrowly.slnx
 ```
 
-This includes both Domain and Infrastructure test projects.
-
-Infrastructure tests require a reachable SQL Server instance and the configured test connection string.
-
 ### Run Tests Through Docker
 
-The Docker Compose configuration also includes an optional infrastructure test service.
-
-Run it using:
+The Docker Compose configuration includes an optional test service.
 
 ```powershell
 docker compose --profile test run --rm tests
 ```
 
-Review the output to confirm successful execution.
+Review the actual test output to confirm successful execution.
+
+Do not describe tests as passed unless their execution results confirm it.
 
 ## 11. Run the API
 
-Start the API locally:
+### Local Development
+
+Start the API:
 
 ```powershell
 dotnet run --project .\backend\Borrowly.Api\Borrowly.Api.csproj --no-launch-profile --urls http://localhost:5050
@@ -367,7 +493,7 @@ If the database health endpoint is configured, verify connectivity:
 curl.exe -i http://localhost:5050/api/database-health
 ```
 
-Expected successful response:
+An expected successful response is:
 
 ```json
 {
@@ -376,9 +502,19 @@ Expected successful response:
 }
 ```
 
-The response above is an expected example, not a confirmed test result.
+This is an example response, not a confirmed test result.
 
-For Docker development, the configured backend port is `8080`.
+### Docker Development
+
+The configured backend development port is `8080`.
+
+Test the health endpoint:
+
+```powershell
+curl.exe -i http://localhost:8080/api/database-health
+```
+
+The endpoint must be tested in the running environment before its availability can be confirmed.
 
 ## 12. Database Safety
 
@@ -386,56 +522,69 @@ For Docker development, the configured backend port is `8080`.
 - Never drop or reset shared, staging, or production databases.
 - Keep development and integration-test databases isolated.
 - Use EF Core migrations for schema changes.
-- Back up important data before performing maintenance.
+- Back up important data before maintenance.
 - Never commit real passwords or credentials to GitHub.
+- Keep `.env` outside source control.
+- Preserve historical borrowing and return records.
+- Enforce administrative authorization in the backend.
 
 ### Database Setup Automation
 
-A Windows batch script is provided to automate the local database setup.
+A Windows batch script is provided to help initialize the local Docker Compose environment.
 
 **Script location:**
 
 `scripts/database/setup-database.bat`
 
-Run it from the repository root or by double-clicking the file.
+Run the script from the repository root or by double-clicking the file.
 
-The script is designed to:
+The script is intended to:
 
-1. Restore local .NET tools.
-2. Restore solution dependencies.
-3. Build the solution.
-4. Apply EF Core migrations.
-5. Verify that `BorrowlyDb` exists.
+1. Check that Docker is available.
+2. Check that the required environment configuration exists.
+3. Validate the Docker Compose configuration.
+4. Start the configured Docker Compose services.
+
+The Docker Compose `migrate` service is responsible for applying database migrations.
+
+The script should not be described as independently restoring .NET tools, building the solution, executing EF Core migrations, or verifying the database unless those steps are explicitly implemented in the script.
 
 **Requirements:**
 
-- .NET 10 SDK.
-- SQL Server Express running as `.\SQLEXPRESS`.
-- Windows Authentication access to SQL Server.
-- `sqlcmd` available in PATH.
+- Docker Desktop installed and running.
+- Docker Compose available through the Docker CLI.
+- A correctly configured local `.env` file.
+- Sufficient permissions to run Docker commands.
 
-The script does not intentionally drop or reset the database.
+A separate SQL Server Express installation is **not required** for the standard Docker setup.
 
-Verify that the script's SQL Server instance matches the instance configured for EF Core migrations before running it.
+The setup process must not intentionally drop or reset the database.
+
+Database persistence depends on the configured Docker volume.
 
 ## 13. Current Implementation Status
 
+The following table distinguishes source-code implementation from runtime verification.
+
 | Component | Status |
 | --- | --- |
-| Domain entities | Implemented; business rules under review |
+| Domain entities | Implemented; reviewed |
 | BorrowlyDbContext | Implemented |
-| Entity configurations | Implemented; constraints under review |
-| Initial migration | Created; execution verification pending |
-| SQL Server database | Configured; deployment verification pending |
-| Database relationships | Implemented |
-| Constraints and indexes | Implemented; double-booking verification pending |
-| RowVersion concurrency | Configured; integration verification pending |
-| Equipment soft deletion | Implemented; removal rules under review |
-| Integration test project | Implemented; execution verification pending |
-| Docker Compose environment | Configured; startup verification pending |
-| Database documentation | Under review |
+| Entity configurations | Implemented; runtime verification required |
+| Initial migration | Created |
+| Admin return-finalization migration | Created; execution verification required |
+| SQL Server database | Configured; startup verification required |
+| Database relationships | Implemented; integration verification required |
+| Constraints and indexes | Implemented; integration verification required |
+| RowVersion concurrency | Configured; integration verification required |
+| Equipment soft deletion | Implemented |
+| Return dispute and admin finalization | Domain logic implemented; application integration pending |
+| Integration test project | Implemented; latest execution results to be confirmed |
+| Docker Compose environment | Configured; startup verification required |
+| Database documentation | Updated; final review required |
+
+The database foundation is part of Sprint 1. API endpoints, authentication workflows, frontend integration, and remaining application services belong to subsequent implementation work.
 
 ---
 
 **Borrowly Database Documentation — End**
-
