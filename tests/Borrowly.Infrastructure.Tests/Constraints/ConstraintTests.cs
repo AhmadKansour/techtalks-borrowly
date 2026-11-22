@@ -1,8 +1,8 @@
 
 using Borrowly.Domain.Entities;
 using Borrowly.Domain.Enums;
-using Microsoft.Data.SqlClient;
 using Borrowly.Infrastructure.Tests.Fixtures;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -19,6 +19,17 @@ public class ConstraintTests
         _fixture = fixture;
     }
 
+    // Generate a unique phone number for test users.
+    // This avoids collisions with the database's unique phone index.
+    private static string GenerateUniquePhoneNumber()
+    {
+        var number = Random.Shared.NextInt64(
+            10_000_000,
+            100_000_000);
+
+        return $"+96170{number}";
+    }
+
     [Fact]
     public async Task User_ShouldRejectDuplicateEmail()
     {
@@ -32,14 +43,14 @@ public class ConstraintTests
             "First Test Student",
             email,
             "test-password-hash",
-            "+961 70 123 456",
+            GenerateUniquePhoneNumber(),
             UserRole.Student);
 
         var secondUser = new User(
             "Second Test Student",
             email,
             "test-password-hash",
-            "+961 71 234 567",
+            GenerateUniquePhoneNumber(),
             UserRole.Student);
 
         context.Users.Add(firstUser);
@@ -79,144 +90,141 @@ public class ConstraintTests
             () => context.SaveChangesAsync());
     }
 
+    [Fact]
+    public async Task User_ShouldRejectDuplicatePhoneNumber()
+    {
+        // Arrange
+        await using var context = _fixture.CreateContext();
 
-[Fact]
-public async Task User_ShouldRejectDuplicatePhoneNumber()
-{
-    // Arrange
-    await using var context = _fixture.CreateContext();
+        var uniqueId = Guid.NewGuid().ToString("N");
 
-    var uniqueId = Guid.NewGuid().ToString("N");
-    var phoneNumber =
-        $"+961 70 {Random.Shared.Next(10_000_000, 99_999_999)}";
+        // Both users intentionally have the same phone number.
+        var phoneNumber = GenerateUniquePhoneNumber();
 
-    var firstUser = new User(
-        "First Phone Test",
-        $"first-{uniqueId}@borrowly.test",
-        "test-password-hash",
-        phoneNumber,
-        UserRole.Student);
+        var firstUser = new User(
+            "First Phone Test",
+            $"first-{uniqueId}@borrowly.test",
+            "test-password-hash",
+            phoneNumber,
+            UserRole.Student);
 
-    var secondUser = new User(
-        "Second Phone Test",
-        $"second-{uniqueId}@borrowly.test",
-        "test-password-hash",
-        phoneNumber,
-        UserRole.Student);
+        var secondUser = new User(
+            "Second Phone Test",
+            $"second-{uniqueId}@borrowly.test",
+            "test-password-hash",
+            phoneNumber,
+            UserRole.Student);
 
-    context.Users.Add(firstUser);
-    await context.SaveChangesAsync();
+        context.Users.Add(firstUser);
+        await context.SaveChangesAsync();
 
-    context.Users.Add(secondUser);
+        context.Users.Add(secondUser);
 
-    // Act & Assert
-    await Assert.ThrowsAsync<DbUpdateException>(
-        () => context.SaveChangesAsync());
-}
+        // Act & Assert
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => context.SaveChangesAsync());
+    }
 
+    [Fact]
+    public async Task Category_ShouldRejectDuplicateName()
+    {
+        // Arrange
+        await using var context = _fixture.CreateContext();
 
-[Fact]
-public async Task Category_ShouldRejectDuplicateName()
-{
-    // Arrange
-    await using var context = _fixture.CreateContext();
+        var categoryName =
+            $"Duplicate-{Guid.NewGuid():N}";
 
-    var categoryName =
-        $"Duplicate-{Guid.NewGuid():N}";
+        context.Categories.Add(new Category(categoryName));
+        await context.SaveChangesAsync();
 
-    context.Categories.Add(new Category(categoryName));
-    await context.SaveChangesAsync();
+        context.Categories.Add(new Category(categoryName));
 
-    context.Categories.Add(new Category(categoryName));
+        // Act & Assert
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => context.SaveChangesAsync());
+    }
 
-    // Act & Assert
-    await Assert.ThrowsAsync<DbUpdateException>(
-        () => context.SaveChangesAsync());
-}
+    [Fact]
+    public async Task EquipmentImage_ShouldRejectNegativeDisplayOrder()
+    {
+        // Arrange
+        await using var context = _fixture.CreateContext();
 
-[Fact]
-public async Task EquipmentImage_ShouldRejectNegativeDisplayOrder()
-{
-    // Arrange
-    await using var context = _fixture.CreateContext();
+        var uniqueId = Guid.NewGuid().ToString("N");
 
-    var uniqueId = Guid.NewGuid().ToString("N");
+        var user = new User(
+            "Image Test Student",
+            $"image-{uniqueId}@borrowly.test",
+            "test-password-hash",
+            GenerateUniquePhoneNumber(),
+            UserRole.Student);
 
-    var user = new User(
-        "Image Test Student",
-        $"image-{uniqueId}@borrowly.test",
-        "test-password-hash",
-        "+961 71 234 567",
-        UserRole.Student);
+        var category = new Category(
+            $"Image-{uniqueId}");
 
-    var category = new Category($"Image-{uniqueId}");
+        context.Users.Add(user);
+        context.Categories.Add(category);
+        await context.SaveChangesAsync();
 
-    context.Users.Add(user);
-    context.Categories.Add(category);
+        var equipment = new Equipment(
+            user.UserId,
+            category.CategoryId,
+            "Image Constraint Test",
+            "Equipment for image constraint testing.");
 
-    await context.SaveChangesAsync();
+        context.Equipments.Add(equipment);
+        await context.SaveChangesAsync();
 
-    var equipment = new Equipment(
-        user.UserId,
-        category.CategoryId,
-        "Image Constraint Test",
-        "Equipment for image constraint testing.");
-
-    context.Equipments.Add(equipment);
-    await context.SaveChangesAsync();
-
-    // Act & Assert
-    await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-        () => Task.Run(() =>
-            new EquipmentImage(
+        // Act & Assert
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new EquipmentImage(
                 equipment.EquipmentId,
                 "https://borrowly.test/image.jpg",
-                -1)));
-}
+                -1));
+    }
 
-[Fact]
-public async Task Database_ShouldRejectNegativeImageDisplayOrder()
-{
-    // Arrange
-    await using var context = _fixture.CreateContext();
+    [Fact]
+    public async Task Database_ShouldRejectNegativeImageDisplayOrder()
+    {
+        // Arrange
+        await using var context = _fixture.CreateContext();
 
-    var uniqueId = Guid.NewGuid().ToString("N");
+        var uniqueId = Guid.NewGuid().ToString("N");
 
-    var user = new User(
-        "Database Image Test",
-        $"db-image-{uniqueId}@borrowly.test",
-        "test-password-hash",
-        "+961 76 345 678",
-        UserRole.Student);
+        var user = new User(
+            "Database Image Test",
+            $"db-image-{uniqueId}@borrowly.test",
+            "test-password-hash",
+            GenerateUniquePhoneNumber(),
+            UserRole.Student);
 
-    var category = new Category($"DbImage-{uniqueId}");
+        var category = new Category(
+            $"DbImage-{uniqueId}");
 
-    context.Users.Add(user);
-    context.Categories.Add(category);
+        context.Users.Add(user);
+        context.Categories.Add(category);
+        await context.SaveChangesAsync();
 
-    await context.SaveChangesAsync();
+        var equipment = new Equipment(
+            user.UserId,
+            category.CategoryId,
+            "Database Image Test Equipment",
+            "Equipment for direct database constraint testing.");
 
-    var equipment = new Equipment(
-        user.UserId,
-        category.CategoryId,
-        "Database Image Test Equipment",
-        "Equipment for direct database constraint testing.");
+        context.Equipments.Add(equipment);
+        await context.SaveChangesAsync();
 
-    context.Equipments.Add(equipment);
-    await context.SaveChangesAsync();
-
-    // Act & Assert
-    await Assert.ThrowsAsync<SqlException>(
-        () => context.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-            INSERT INTO [EQUIPMENT_IMAGE]
-                ([EquipmentId], [ImageUrl], [DisplayOrder], [UploadedAt])
-            VALUES
-                ({equipment.EquipmentId},
-                 {"https://borrowly.test/invalid-image.jpg"},
-                 {-1},
-                 {DateTime.UtcNow})
-            """));
-}
-
+        // Act & Assert
+        await Assert.ThrowsAsync<SqlException>(
+            () => context.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO [EQUIPMENT_IMAGE]
+                    ([EquipmentId], [ImageUrl], [DisplayOrder], [UploadedAt])
+                VALUES
+                    ({equipment.EquipmentId},
+                     {"https://borrowly.test/invalid-image.jpg"},
+                     {-1},
+                     {DateTime.UtcNow})
+                """));
+    }
 }
