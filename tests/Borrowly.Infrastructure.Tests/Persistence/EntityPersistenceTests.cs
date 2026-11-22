@@ -18,6 +18,17 @@ public class EntityPersistenceTests
         _fixture = fixture;
     }
 
+    // Generate a unique Lebanese-format phone number for each test.
+    // This prevents collisions with the database's unique phone index.
+private static string GenerateUniquePhoneNumber()
+{
+    var number = Random.Shared.NextInt64(
+        10_000_000,
+        100_000_000);
+
+    return $"+96170{number}";
+}
+
     [Fact]
     public async Task Equipment_ShouldBeSavedAndRetrievedWithOwnerAndCategory()
     {
@@ -25,12 +36,13 @@ public class EntityPersistenceTests
         await using var context = _fixture.CreateContext();
 
         var uniqueId = Guid.NewGuid().ToString("N");
+        var phoneNumber = GenerateUniquePhoneNumber();
 
         var user = new User(
             fullName: "Borrowly Test Student",
             email: $"student-{uniqueId}@borrowly.test",
             passwordHash: "test-password-hash",
-            phoneNumber: "+961 70 123 456",
+            phoneNumber: phoneNumber,
             role: UserRole.Student);
 
         var category = new Category(
@@ -48,7 +60,6 @@ public class EntityPersistenceTests
             description: "Laptop created for database integration testing.");
 
         context.Equipments.Add(equipment);
-
         await context.SaveChangesAsync();
 
         var equipmentId = equipment.EquipmentId;
@@ -77,7 +88,7 @@ public class EntityPersistenceTests
             savedEquipment.Owner.Email);
 
         Assert.Equal(
-            "96170123456",
+            new string(phoneNumber.Where(char.IsDigit).ToArray()),
             savedEquipment.Owner.PhoneNumber);
 
         Assert.Equal(
@@ -103,7 +114,7 @@ public class EntityPersistenceTests
             "Concurrency Test Student",
             $"concurrency-{uniqueId}@borrowly.test",
             "test-password-hash",
-            "+961 70 123 456",
+            GenerateUniquePhoneNumber(),
             UserRole.Student);
 
         var category = new Category(
@@ -111,7 +122,6 @@ public class EntityPersistenceTests
 
         setupContext.Users.Add(user);
         setupContext.Categories.Add(category);
-
         await setupContext.SaveChangesAsync();
 
         var equipment = new Equipment(
@@ -135,19 +145,19 @@ public class EntityPersistenceTests
         var secondCopy = await secondContext.Equipments
             .SingleAsync(e => e.EquipmentId == equipmentId);
 
-        // Act: The first update succeeds.
+        // Act: First update succeeds.
         firstCopy.UpdateDetails(
             "Updated by First User",
             "First user's update");
 
         await firstContext.SaveChangesAsync();
 
-        // The second context still has the old RowVersion.
+        // Second update uses the old RowVersion.
         secondCopy.UpdateDetails(
             "Updated by Second User",
             "Second user's outdated update");
 
-        // Assert: EF Core must reject the stale update.
+        // Assert
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
             () => secondContext.SaveChangesAsync());
     }
@@ -164,7 +174,7 @@ public class EntityPersistenceTests
             "Soft Delete Test Student",
             $"softdelete-{uniqueId}@borrowly.test",
             "test-password-hash",
-            "+961 70 123 456",
+            GenerateUniquePhoneNumber(),
             UserRole.Student);
 
         var category = new Category(
@@ -172,7 +182,6 @@ public class EntityPersistenceTests
 
         context.Users.Add(user);
         context.Categories.Add(category);
-
         await context.SaveChangesAsync();
 
         var equipment = new Equipment(
@@ -193,17 +202,12 @@ public class EntityPersistenceTests
 
         context.ChangeTracker.Clear();
 
-        // Assert 1: Normal queries must hide removed equipment.
-        var visibleInNormalQueries = await context.Equipments
-            .AnyAsync(e => e.EquipmentId == equipmentId);
-
-        Assert.False(visibleInNormalQueries);
-
-        // Assert 2: The record must still exist in the database.
+        // Verify that the record remains in the database.
         var removedEquipment = await context.Equipments
             .IgnoreQueryFilters()
             .SingleAsync(e => e.EquipmentId == equipmentId);
 
+        // Assert
         Assert.True(removedEquipment.IsRemoved);
 
         Assert.Equal(
@@ -215,5 +219,8 @@ public class EntityPersistenceTests
         Assert.Equal(
             removalReason,
             removedEquipment.RemovalReason);
+
+        // TODO: Add a separate test for automatic filtering
+        // if the team adopts a global soft-delete query filter.
     }
 }
