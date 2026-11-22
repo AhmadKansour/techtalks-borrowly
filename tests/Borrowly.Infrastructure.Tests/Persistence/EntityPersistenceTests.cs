@@ -90,115 +90,130 @@ public class EntityPersistenceTests
         Assert.NotNull(savedEquipment.RowVersion);
         Assert.Equal(8, savedEquipment.RowVersion.Length);
     }
+
     [Fact]
-public async Task Equipment_ShouldRejectConcurrentUpdate_WhenRowVersionIsStale()
-{
-    // Arrange
-    await using var setupContext = _fixture.CreateContext();
+    public async Task Equipment_ShouldRejectConcurrentUpdate_WhenRowVersionIsStale()
+    {
+        // Arrange
+        await using var setupContext = _fixture.CreateContext();
 
-    var uniqueId = Guid.NewGuid().ToString("N");
+        var uniqueId = Guid.NewGuid().ToString("N");
 
-    var user = new User(
-        "Concurrency Test Student",
-        $"concurrency-{uniqueId}@borrowly.test",
-        "test-password-hash",
-        $"+961 70 {Random.Shared.Next(10_000_000, 99_999_999)}",
-        UserRole.Student);
+        var user = new User(
+            "Concurrency Test Student",
+            $"concurrency-{uniqueId}@borrowly.test",
+            "test-password-hash",
+            "+961 70 123 456",
+            UserRole.Student);
 
-    var category = new Category($"Concurrency-Category-{uniqueId}");
+        var category = new Category(
+            $"Concurrency-Category-{uniqueId}");
 
-    setupContext.Users.Add(user);
-    setupContext.Categories.Add(category);
-    await setupContext.SaveChangesAsync();
+        setupContext.Users.Add(user);
+        setupContext.Categories.Add(category);
 
-    var equipment = new Equipment(
-        user.UserId,
-        category.CategoryId,
-        "Original Laptop",
-        "Original description");
+        await setupContext.SaveChangesAsync();
 
-    setupContext.Equipments.Add(equipment);
-    await setupContext.SaveChangesAsync();
+        var equipment = new Equipment(
+            user.UserId,
+            category.CategoryId,
+            "Original Laptop",
+            "Original description");
 
-    var equipmentId = equipment.EquipmentId;
+        setupContext.Equipments.Add(equipment);
+        await setupContext.SaveChangesAsync();
 
-    // Two users load the same database record.
-    await using var firstContext = _fixture.CreateContext();
-    await using var secondContext = _fixture.CreateContext();
+        var equipmentId = equipment.EquipmentId;
 
-    var firstCopy = await firstContext.Equipments
-        .SingleAsync(e => e.EquipmentId == equipmentId);
+        // Two separate contexts load the same record.
+        await using var firstContext = _fixture.CreateContext();
+        await using var secondContext = _fixture.CreateContext();
 
-    var secondCopy = await secondContext.Equipments
-        .SingleAsync(e => e.EquipmentId == equipmentId);
+        var firstCopy = await firstContext.Equipments
+            .SingleAsync(e => e.EquipmentId == equipmentId);
 
-    // Act: First user updates successfully.
-    firstCopy.UpdateDetails(
-        "Updated by First User",
-        "First user's update");
+        var secondCopy = await secondContext.Equipments
+            .SingleAsync(e => e.EquipmentId == equipmentId);
 
-    await firstContext.SaveChangesAsync();
+        // Act: The first update succeeds.
+        firstCopy.UpdateDetails(
+            "Updated by First User",
+            "First user's update");
 
-    // Second user tries to save using the stale RowVersion.
-    secondCopy.UpdateDetails(
-        "Updated by Second User",
-        "Second user's outdated update");
+        await firstContext.SaveChangesAsync();
 
-    // Assert
-    await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
-        () => secondContext.SaveChangesAsync());
-}
-[Fact]
-public async Task Equipment_ShouldBeSoftDeleted_AndRemainInDatabase()
-{
-    // Arrange
-    await using var context = _fixture.CreateContext();
+        // The second context still has the old RowVersion.
+        secondCopy.UpdateDetails(
+            "Updated by Second User",
+            "Second user's outdated update");
 
-    var uniqueId = Guid.NewGuid().ToString("N");
+        // Assert: EF Core must reject the stale update.
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => secondContext.SaveChangesAsync());
+    }
 
-    var user = new User(
-        "Soft Delete Test Student",
-        $"softdelete-{uniqueId}@borrowly.test",
-        "test-password-hash",
-        $"+961 70 {Random.Shared.Next(10_000_000, 99_999_999)}",
-        UserRole.Student);
+    [Fact]
+    public async Task Equipment_ShouldBeSoftDeleted_AndRemainInDatabase()
+    {
+        // Arrange
+        await using var context = _fixture.CreateContext();
 
-    var category = new Category($"SoftDelete-Category-{uniqueId}");
+        var uniqueId = Guid.NewGuid().ToString("N");
 
-    context.Users.Add(user);
-    context.Categories.Add(category);
-    await context.SaveChangesAsync();
+        var user = new User(
+            "Soft Delete Test Student",
+            $"softdelete-{uniqueId}@borrowly.test",
+            "test-password-hash",
+            "+961 70 123 456",
+            UserRole.Student);
 
-    var equipment = new Equipment(
-        user.UserId,
-        category.CategoryId,
-        "Equipment To Remove",
-        "Testing soft deletion");
+        var category = new Category(
+            $"SoftDelete-Category-{uniqueId}");
 
-    context.Equipments.Add(equipment);
-    await context.SaveChangesAsync();
+        context.Users.Add(user);
+        context.Categories.Add(category);
 
-    var equipmentId = equipment.EquipmentId;
-    var removalReason = "No longer available";
+        await context.SaveChangesAsync();
 
-    // Act
-    equipment.Remove(user.UserId, removalReason);
-    await context.SaveChangesAsync();
+        var equipment = new Equipment(
+            user.UserId,
+            category.CategoryId,
+            "Equipment To Remove",
+            "Testing soft deletion");
 
-    context.ChangeTracker.Clear();
+        context.Equipments.Add(equipment);
+        await context.SaveChangesAsync();
 
-    var removedEquipment = await context.Equipments
-        .IgnoreQueryFilters()
-        .SingleAsync(e => e.EquipmentId == equipmentId);
+        var equipmentId = equipment.EquipmentId;
+        var removalReason = "No longer available";
 
-    // Assert
-    Assert.True(removedEquipment.IsRemoved);
-    Assert.Equal(user.UserId, removedEquipment.RemovedByUserId);
-    Assert.NotNull(removedEquipment.RemovedAt);
-    Assert.Equal(removalReason, removedEquipment.RemovalReason);
+        // Act
+        equipment.Remove(user.UserId, removalReason);
+        await context.SaveChangesAsync();
 
-    Assert.True(
-        await context.Equipments
-            .AnyAsync(e => e.EquipmentId == equipmentId));
-}
+        context.ChangeTracker.Clear();
+
+        // Assert 1: Normal queries must hide removed equipment.
+        var visibleInNormalQueries = await context.Equipments
+            .AnyAsync(e => e.EquipmentId == equipmentId);
+
+        Assert.False(visibleInNormalQueries);
+
+        // Assert 2: The record must still exist in the database.
+        var removedEquipment = await context.Equipments
+            .IgnoreQueryFilters()
+            .SingleAsync(e => e.EquipmentId == equipmentId);
+
+        Assert.True(removedEquipment.IsRemoved);
+
+        Assert.Equal(
+            user.UserId,
+            removedEquipment.RemovedByUserId);
+
+        Assert.NotNull(removedEquipment.RemovedAt);
+
+        Assert.Equal(
+            removalReason,
+            removedEquipment.RemovalReason);
+    }
 }
