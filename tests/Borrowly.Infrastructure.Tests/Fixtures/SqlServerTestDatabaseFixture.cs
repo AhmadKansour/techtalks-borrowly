@@ -8,7 +8,10 @@ namespace Borrowly.Infrastructure.Tests.Fixtures;
 
 public sealed class SqlServerTestDatabaseFixture : IAsyncLifetime
 {
+    private const string TestDatabasePrefix = "Borrowly_IntegrationTests_";
+
     private readonly string _connectionString;
+    private bool _initializationAttempted;
 
     public string DatabaseName { get; }
 
@@ -24,8 +27,7 @@ public sealed class SqlServerTestDatabaseFixture : IAsyncLifetime
                 "Set BORROWLY_TEST_BASE_CONNECTION_STRING before running database tests.");
         }
 
-        var builder = new SqlConnectionStringBuilder(
-            baseConnectionString);
+        var builder = new SqlConnectionStringBuilder(baseConnectionString);
 
         if (!string.Equals(
             builder.InitialCatalog,
@@ -36,8 +38,7 @@ public sealed class SqlServerTestDatabaseFixture : IAsyncLifetime
                 "The test base connection must target the master database.");
         }
 
-        DatabaseName =
-            $"Borrowly_IntegrationTests_{Guid.NewGuid():N}";
+        DatabaseName = $"{TestDatabasePrefix}{Guid.NewGuid():N}";
 
         builder.InitialCatalog = DatabaseName;
 
@@ -55,6 +56,10 @@ public sealed class SqlServerTestDatabaseFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
+        ValidateTestDatabaseName();
+
+        _initializationAttempted = true;
+
         await using var context = CreateContext();
 
         await context.Database.MigrateAsync();
@@ -62,8 +67,33 @@ public sealed class SqlServerTestDatabaseFixture : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        if (!_initializationAttempted)
+        {
+            return;
+        }
+
+        ValidateTestDatabaseName();
+
         await using var context = CreateContext();
 
-        await context.Database.EnsureDeletedAsync();
+        if (await context.Database.CanConnectAsync())
+        {
+            await context.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private void ValidateTestDatabaseName()
+    {
+        if (!DatabaseName.StartsWith(
+                TestDatabasePrefix,
+                StringComparison.Ordinal)
+            || !Guid.TryParseExact(
+                DatabaseName[TestDatabasePrefix.Length..],
+                "N",
+                out _))
+        {
+            throw new InvalidOperationException(
+                "Database cleanup blocked: invalid integration-test database name.");
+        }
     }
 }
