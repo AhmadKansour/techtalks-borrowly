@@ -29,23 +29,7 @@
   max-width: 650px;
   width: 100%;
 }
-/* University dropdown */
-.auth-card select {
-  width: 100%;
-  padding: 15px 16px;
-  border: 1px solid #d5ddd8;
-  border-radius: 10px;
-  background: white;
-  color: #243b35;
-  font: inherit;
-  cursor: pointer;
-  box-sizing: border-box;
-}
 
-.auth-card select:focus {
-  outline: 2px solid #e8a44c;
-  outline-offset: 2px;
-}
 
 /* Lebanese phone input */
 .phone-input-group {
