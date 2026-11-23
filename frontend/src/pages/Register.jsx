@@ -1,29 +1,11 @@
 
 import { useState } from "react";
 
-const universities = [
-  "Lebanese University (LU)",
-  "American University of Beirut (AUB)",
-  "Lebanese American University (LAU)",
-  "Saint Joseph University (USJ)",
-  "Beirut Arab University (BAU)",
-  "University of Balamand (UOB)",
-  "Notre Dame University (NDU)",
-  "Holy Spirit University of Kaslik (USEK)",
-  "American University of Science and Technology (AUST)",
-  "Lebanese International University (LIU)",
-  "Antonine University (UA)",
-  "Haigazian University",
-  "Other",
-];
-
 export default function Register({ onLogin }) {
   const [form, setForm] = useState({
     fullName: "",
     email: "",
     phone: "",
-    university: "",
-    otherUniversity: "",
     password: "",
     confirmPassword: "",
   });
@@ -46,8 +28,6 @@ export default function Register({ onLogin }) {
       fullName,
       email,
       phone,
-      university,
-      otherUniversity,
       password,
       confirmPassword,
     } = form;
@@ -56,8 +36,6 @@ export default function Register({ onLogin }) {
       !fullName.trim() ||
       !email.trim() ||
       !phone.trim() ||
-      !university ||
-      (university === "Other" && !otherUniversity.trim()) ||
       !password ||
       !confirmPassword
     ) {
@@ -77,8 +55,7 @@ export default function Register({ onLogin }) {
       ? digits.slice(1)
       : digits;
 
-    // Lebanese mobile numbers: 03, 70, 71, 76, 78, 79, 81
-    // Accept 03 locally or 3 after +961.
+    // Lebanese mobile numbers: 03, 70, 71, 76, 78, 79, 81.
     if (!/^(?:3\d{6}|(?:70|71|76|78|79|81)\d{6})$/.test(cleanPhone)) {
       setError("Please enter a valid Lebanese mobile number.");
       return;
@@ -96,19 +73,8 @@ export default function Register({ onLogin }) {
 
     setError("");
 
-    const selectedUniversity =
-      university === "Other" ? otherUniversity.trim() : university;
-
-    // Prepared for future backend integration.
-    const registrationData = {
-      fullName: fullName.trim(),
-      email: email.trim(),
-      phone: `+961${cleanPhone}`,
-      university: selectedUniversity,
-      password,
-    };
-
-    // Never log passwords or registrationData to the console.
+    // Frontend validation only.
+    // Registration API integration will be implemented in Sprint 2.
     alert("Registration form validated! API connection coming soon.");
   }
 
@@ -154,37 +120,6 @@ export default function Register({ onLogin }) {
         />
       </div>
 
-      <label htmlFor="university">University</label>
-      <select
-        id="university"
-        name="university"
-        value={form.university}
-        onChange={handleChange}
-      >
-        <option value="">Select your university</option>
-        {universities.map((university) => (
-          <option key={university} value={university}>
-            {university}
-          </option>
-        ))}
-      </select>
-
-      {form.university === "Other" && (
-        <>
-          <label htmlFor="otherUniversity">
-            Enter your university
-          </label>
-          <input
-            id="otherUniversity"
-            name="otherUniversity"
-            type="text"
-            placeholder="University name"
-            value={form.otherUniversity}
-            onChange={handleChange}
-          />
-        </>
-      )}
-
       <label htmlFor="registerPassword">Password</label>
       <input
         id="registerPassword"
@@ -207,7 +142,11 @@ export default function Register({ onLogin }) {
         onChange={handleChange}
       />
 
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
 
       <button type="submit" className="login-button">
         Create Account
