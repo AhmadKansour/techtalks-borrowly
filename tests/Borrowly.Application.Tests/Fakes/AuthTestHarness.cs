@@ -1,4 +1,5 @@
 using System.Reflection;
+using Borrowly.Application.Common.Exceptions;
 using Borrowly.Application.Common.Interfaces;
 using Borrowly.Application.Common.Settings;
 using Borrowly.Application.Services;
@@ -18,11 +19,11 @@ public sealed class MutableDateTimeProvider : IDateTimeProvider
     public void Advance(TimeSpan delta) => UtcNow = UtcNow.Add(delta);
 }
 
-public sealed record SentVerificationEmail(string Email, string FullName, string Code, int ExpiresInMinutes);
+public sealed record SentEmailRecord(string Purpose, string Email, string FullName, string Code, int ExpiresInMinutes);
 
 public sealed class FakeEmailSender : IEmailSender
 {
-    public List<SentVerificationEmail> SentEmails { get; } = [];
+    public List<SentEmailRecord> SentEmails { get; } = [];
 
     public bool ShouldThrowOnSend { get; set; }
 
@@ -36,8 +37,35 @@ public sealed class FakeEmailSender : IEmailSender
         if (ShouldThrowOnSend)
             throw new InvalidOperationException("Simulated SMTP outage.");
 
-        SentEmails.Add(new SentVerificationEmail(toEmail, fullName, verificationCode, expiresInMinutes));
+        SentEmails.Add(new SentEmailRecord("EmailVerification", toEmail, fullName, verificationCode, expiresInMinutes));
         return Task.CompletedTask;
+    }
+
+    public Task SendPasswordResetCodeAsync(
+        string toEmail,
+        string fullName,
+        string resetCode,
+        int expiresInMinutes,
+        CancellationToken ct = default)
+    {
+        if (ShouldThrowOnSend)
+            throw new InvalidOperationException("Simulated SMTP outage.");
+
+        SentEmails.Add(new SentEmailRecord("PasswordReset", toEmail, fullName, resetCode, expiresInMinutes));
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeGoogleTokenValidator : IGoogleTokenValidator
+{
+    public Dictionary<string, GoogleUserInfo> ValidTokens { get; } = new(StringComparer.Ordinal);
+
+    public Task<GoogleUserInfo> ValidateIdTokenAsync(string idToken, CancellationToken ct = default)
+    {
+        if (ValidTokens.TryGetValue(idToken, out var info))
+            return Task.FromResult(info);
+
+        throw new AuthenticationFailedException("Invalid Google ID token.", "INVALID_GOOGLE_TOKEN");
     }
 }
 
@@ -62,6 +90,13 @@ public sealed class InMemoryUserRepository : IUserRepository
 
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken ct = default) =>
         Task.FromResult(Users.FirstOrDefault(u => u.Email == normalizedEmail && !u.IsDeleted));
+
+    public Task<User?> GetByExternalProviderAsync(
+        AuthProvider provider,
+        string externalProviderId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Users.FirstOrDefault(
+            u => u.AuthProvider == provider && u.ExternalProviderId == externalProviderId && !u.IsDeleted));
 
     public Task<bool> ExistsByEmailAsync(string normalizedEmail, int? excludeUserId = null, CancellationToken ct = default) =>
         Task.FromResult(Users.Any(u => u.Email == normalizedEmail && (!excludeUserId.HasValue || u.UserId != excludeUserId.Value)));
@@ -88,7 +123,7 @@ public sealed class InMemoryUserRepository : IUserRepository
             query = query.Where(u =>
                 u.FullName.ToLowerInvariant().Contains(term) ||
                 u.Email.ToLowerInvariant().Contains(term) ||
-                u.PhoneNumber.Contains(term));
+                (u.PhoneNumber != null && u.PhoneNumber.Contains(term)));
         }
 
         if (role.HasValue)
@@ -136,6 +171,7 @@ public sealed class InMemoryUserRepository : IUserRepository
 
 public sealed class InMemoryRefreshTokenRepository : IRefreshTokenRepository
 {
+    private int _nextId = 1;
     private readonly InMemoryUserRepository _userRepository;
     public List<RefreshToken> Tokens { get; } = [];
 
@@ -143,6 +179,9 @@ public sealed class InMemoryRefreshTokenRepository : IRefreshTokenRepository
     {
         _userRepository = userRepository;
     }
+
+    public Task<RefreshToken?> GetByIdAsync(int refreshTokenId, CancellationToken ct = default) =>
+        Task.FromResult(Tokens.FirstOrDefault(t => t.RefreshTokenId == refreshTokenId));
 
     public Task<RefreshToken?> GetByTokenHashWithUserAsync(string tokenHash, CancellationToken ct = default)
     {
@@ -165,6 +204,11 @@ public sealed class InMemoryRefreshTokenRepository : IRefreshTokenRepository
 
     public Task AddAsync(RefreshToken token, CancellationToken ct = default)
     {
+        if (token.RefreshTokenId == 0)
+        {
+            typeof(RefreshToken).GetProperty(nameof(RefreshToken.RefreshTokenId), BindingFlags.Public | BindingFlags.Instance)!
+                .SetValue(token, _nextId++);
+        }
         Tokens.Add(token);
         return Task.CompletedTask;
     }
@@ -212,6 +256,7 @@ public sealed class AuthTestHarness
 {
     public MutableDateTimeProvider Clock { get; } = new();
     public FakeEmailSender EmailSender { get; } = new();
+    public FakeGoogleTokenValidator GoogleValidator { get; } = new();
     public InMemoryUnitOfWork UnitOfWork { get; } = new();
     public InMemoryUserRepository UserRepository { get; } = new();
     public InMemoryRefreshTokenRepository RefreshTokenRepository { get; }
@@ -220,6 +265,7 @@ public sealed class AuthTestHarness
     public JwtTokenService JwtTokenService { get; }
 
     public EmailVerificationService EmailVerificationService { get; }
+    public PasswordResetService PasswordResetService { get; }
     public AuthService AuthService { get; }
     public ProfileService ProfileService { get; }
     public AdminUserService AdminUserService { get; }
@@ -259,12 +305,25 @@ public sealed class AuthTestHarness
             securityOptions,
             NullLogger<EmailVerificationService>.Instance);
 
+        PasswordResetService = new PasswordResetService(
+            UserRepository,
+            CodeRepository,
+            RefreshTokenRepository,
+            JwtTokenService,
+            PasswordHasher,
+            EmailSender,
+            UnitOfWork,
+            Clock,
+            securityOptions,
+            NullLogger<PasswordResetService>.Instance);
+
         AuthService = new AuthService(
             UserRepository,
             RefreshTokenRepository,
             EmailVerificationService,
             PasswordHasher,
             JwtTokenService,
+            GoogleValidator,
             UnitOfWork,
             Clock,
             securityOptions,
@@ -274,6 +333,7 @@ public sealed class AuthTestHarness
             UserRepository,
             RefreshTokenRepository,
             PasswordHasher,
+            JwtTokenService,
             UnitOfWork,
             Clock,
             NullLogger<ProfileService>.Instance);

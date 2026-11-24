@@ -124,4 +124,19 @@ public class UserAuthSecurityTests
         Assert.NotEqual(stampBefore, student.SecurityStamp);
         Assert.Throws<InvalidOperationException>(() => student.UpdateProfile("X", "96170123456", now));
     }
+
+    [Fact]
+    public void CreateExternalUser_CreatesVerifiedStudentWithoutPasswordOrPhone()
+    {
+        var now = new DateTime(2026, 11, 24, 15, 0, 0, DateTimeKind.Utc);
+        var user = User.CreateExternalUser("Google User", "GOOGLE.USER@GMAIL.COM", AuthProvider.Google, "sub-123", now);
+
+        Assert.Equal(AuthProvider.Google, user.AuthProvider);
+        Assert.Equal("sub-123", user.ExternalProviderId);
+        Assert.Equal("google.user@gmail.com", user.Email);
+        Assert.Equal(UserRole.Student, user.Role);
+        Assert.True(user.IsEmailVerified);
+        Assert.False(user.HasPassword);
+        Assert.Null(user.PhoneNumber);
+    }
 }

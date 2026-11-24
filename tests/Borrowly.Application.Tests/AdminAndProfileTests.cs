@@ -50,7 +50,7 @@ public class AdminAndProfileTests
 
         // Admin creates a verified student
         var created = await h.AdminUserService.CreateUserAsync(
-            new AdminCreateUserRequest("Fadi", "fadi@borrowly.edu", "96170555666", "FadiPass123", UserRole.Student, true),
+            new AdminCreateUserRequest("Fadi", "fadi@borrowly.edu", "96170555666", "SecureLab!99", UserRole.Student, true),
             admin.UserId);
 
         Assert.Equal("Student", created.Role);
@@ -64,7 +64,7 @@ public class AdminAndProfileTests
         Assert.Equal("Student", demoted.Role);
 
         // Student logs in, then Admin suspends them -> token revoked and login blocked
-        var fadiLogin = await h.AuthService.LoginAsync(new LoginRequest("fadi@borrowly.edu", "FadiPass123"), "127.0.0.1");
+        var fadiLogin = await h.AuthService.LoginAsync(new LoginRequest("fadi@borrowly.edu", "SecureLab!99"), "127.0.0.1");
         var suspended = await h.AdminUserService.SuspendUserAsync(created.UserId, "Damaged lab equipment", admin.UserId);
         Assert.True(suspended.IsSuspended);
 
@@ -72,7 +72,7 @@ public class AdminAndProfileTests
             h.AuthService.RefreshTokenAsync(fadiLogin.RefreshToken, "127.0.0.1"));
 
         await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
-            h.AuthService.LoginAsync(new LoginRequest("fadi@borrowly.edu", "FadiPass123"), "127.0.0.1"));
+            h.AuthService.LoginAsync(new LoginRequest("fadi@borrowly.edu", "SecureLab!99"), "127.0.0.1"));
 
         // Reactivate restores login
         var reactivated = await h.AdminUserService.ReactivateUserAsync(created.UserId, admin.UserId);
