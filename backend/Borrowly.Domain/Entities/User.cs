@@ -18,7 +18,15 @@ public class User : IAuditableEntity
 
     public string PasswordHash { get; private set; } = null!;
 
-    public string PhoneNumber { get; private set; } = null!;
+    public string? PhoneNumber { get; private set; }
+
+    public AuthProvider AuthProvider { get; private set; }
+
+    public string? ExternalProviderId { get; private set; }
+
+    public bool HasPassword =>
+        !string.IsNullOrEmpty(PasswordHash) &&
+        !PasswordHash.StartsWith("EXTERNAL_ONLY:", StringComparison.Ordinal);
 
     public UserRole Role { get; private set; }
 
@@ -88,6 +96,7 @@ public class User : IAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(role));
 
         Role = role;
+        AuthProvider = AuthProvider.Local;
         IsEmailVerified = false;
         SecurityStamp = GenerateSecurityStamp();
         FailedLoginAttempts = 0;
@@ -97,14 +106,94 @@ public class User : IAuditableEntity
     }
 
     /// <summary>
+    /// Creates a new verified Student account backed by an external OAuth/OIDC provider (e.g., Google).
+    /// </summary>
+    public static User CreateExternalUser(
+        string fullName,
+        string email,
+        AuthProvider provider,
+        string externalProviderId,
+        DateTime utcNow)
+    {
+        if (provider == AuthProvider.Local)
+            throw new ArgumentException("External provider must not be Local.", nameof(provider));
+
+        if (string.IsNullOrWhiteSpace(externalProviderId))
+            throw new ArgumentException("External provider ID is required.", nameof(externalProviderId));
+
+        var user = new User
+        {
+            FullName = NormalizeRequired(fullName, 100, nameof(fullName)),
+            Email = NormalizeEmail(email),
+            PasswordHash = $"EXTERNAL_ONLY:{Guid.NewGuid():N}",
+            PhoneNumber = null,
+            Role = UserRole.Student,
+            AuthProvider = provider,
+            ExternalProviderId = NormalizeRequired(externalProviderId, 200, nameof(externalProviderId)),
+            IsEmailVerified = true,
+            EmailVerifiedAt = utcNow,
+            SecurityStamp = GenerateSecurityStamp(),
+            FailedLoginAttempts = 0,
+            IsSuspended = false,
+            IsDeleted = false,
+            CreatedAt = utcNow
+        };
+
+        return user;
+    }
+
+    /// <summary>
+    /// Links an external identity provider to an existing verified or unverified account.
+    /// </summary>
+    public void LinkExternalProvider(AuthProvider provider, string externalProviderId, DateTime utcNow)
+    {
+        EnsureNotDeleted();
+
+        if (provider == AuthProvider.Local)
+            throw new ArgumentException("External provider must not be Local.", nameof(provider));
+
+        var normalizedExternalId = NormalizeRequired(externalProviderId, 200, nameof(externalProviderId));
+
+        if (AuthProvider != AuthProvider.Local &&
+            AuthProvider == provider &&
+            string.Equals(ExternalProviderId, normalizedExternalId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        AuthProvider = provider;
+        ExternalProviderId = normalizedExternalId;
+
+        if (!IsEmailVerified)
+        {
+            IsEmailVerified = true;
+            EmailVerifiedAt = utcNow;
+        }
+
+        UpdatedAt = utcNow;
+    }
+
+    /// <summary>
     /// Updates the user's mutable profile information.
     /// </summary>
-    public void UpdateProfile(string fullName, string phoneNumber, DateTime utcNow)
+    public void UpdateProfile(string fullName, string? phoneNumber, DateTime utcNow)
     {
         EnsureNotDeleted();
 
         FullName = NormalizeRequired(fullName, 100, nameof(fullName));
-        PhoneNumber = NormalizePhoneNumber(phoneNumber);
+
+        if (string.IsNullOrWhiteSpace(phoneNumber))
+        {
+            if (AuthProvider == AuthProvider.Local && !string.IsNullOrWhiteSpace(PhoneNumber))
+            {
+                throw new ArgumentException("Phone number is required.", nameof(phoneNumber));
+            }
+        }
+        else
+        {
+            PhoneNumber = NormalizePhoneNumber(phoneNumber);
+        }
+
         UpdatedAt = utcNow;
     }
 

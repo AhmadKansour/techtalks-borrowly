@@ -27,19 +27,20 @@ public sealed record AdminUserListItemResponse(
     int UserId,
     string FullName,
     string Email,
-    string PhoneNumber,
+    string? PhoneNumber,
     string Role,
     bool IsEmailVerified,
     bool IsSuspended,
     string? SuspensionReason,
     DateTime? LockoutEnd,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string AuthProvider = "Local");
 
 public sealed record AdminUserDetailResponse(
     int UserId,
     string FullName,
     string Email,
-    string PhoneNumber,
+    string? PhoneNumber,
     string Role,
     bool IsEmailVerified,
     DateTime? EmailVerifiedAt,
@@ -50,7 +51,8 @@ public sealed record AdminUserDetailResponse(
     int FailedLoginAttempts,
     DateTime? LockoutEnd,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    string AuthProvider = "Local");
 
 public sealed record AdminDashboardStatsResponse(
     int TotalUsers,

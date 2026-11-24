@@ -92,7 +92,7 @@ public sealed class AdminUserService : IAdminUserService
 
         var normalizedEmail = InputValidationHelper.NormalizeEmail(request.Email);
         var normalizedPhone = InputValidationHelper.NormalizePhoneNumber(request.PhoneNumber);
-        InputValidationHelper.ValidatePasswordStrength(request.Password);
+        InputValidationHelper.ValidatePasswordStrength(request.Password, normalizedEmail, fullName);
 
         if (!Enum.IsDefined(request.Role))
             throw new DomainValidationException("Invalid user role specified.", "INVALID_ROLE");
@@ -312,7 +312,8 @@ public sealed class AdminUserService : IAdminUserService
         user.IsSuspended,
         user.SuspensionReason,
         user.LockoutEnd,
-        user.CreatedAt);
+        user.CreatedAt,
+        user.AuthProvider.ToString());
 
     private static AdminUserDetailResponse MapDetail(User user) => new(
         user.UserId,
@@ -329,5 +330,6 @@ public sealed class AdminUserService : IAdminUserService
         user.FailedLoginAttempts,
         user.LockoutEnd,
         user.CreatedAt,
-        user.UpdatedAt);
+        user.UpdatedAt,
+        user.AuthProvider.ToString());
 }

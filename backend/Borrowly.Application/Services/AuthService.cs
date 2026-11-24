@@ -17,10 +17,13 @@ public sealed class AuthService : IAuthService
     private readonly IEmailVerificationService _emailVerificationService;
     private readonly IPasswordHasherService _passwordHasher;
     private readonly IJwtTokenService _jwtTokenService;
+    private readonly IGoogleTokenValidator _googleTokenValidator;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly AuthSecurityOptions _securityOptions;
     private readonly ILogger<AuthService> _logger;
+
+    private string? _dummyPasswordHash;
 
     public AuthService(
         IUserRepository userRepository,
@@ -28,6 +31,7 @@ public sealed class AuthService : IAuthService
         IEmailVerificationService emailVerificationService,
         IPasswordHasherService passwordHasher,
         IJwtTokenService jwtTokenService,
+        IGoogleTokenValidator googleTokenValidator,
         IUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider,
         IOptions<AuthSecurityOptions> securityOptions,
@@ -38,6 +42,7 @@ public sealed class AuthService : IAuthService
         _emailVerificationService = emailVerificationService;
         _passwordHasher = passwordHasher;
         _jwtTokenService = jwtTokenService;
+        _googleTokenValidator = googleTokenValidator;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
         _securityOptions = securityOptions.Value;
@@ -48,6 +53,13 @@ public sealed class AuthService : IAuthService
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Honeypot bot protection check
+        if (!string.IsNullOrWhiteSpace(request.Website))
+        {
+            _logger.LogWarning("Rejected registration submission due to honeypot field trigger.");
+            throw new DomainValidationException("Invalid registration request.", "BOT_DETECTED");
+        }
+
         var fullName = request.FullName?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(fullName) || fullName.Length > 100)
             throw new DomainValidationException(
@@ -57,7 +69,7 @@ public sealed class AuthService : IAuthService
         var normalizedEmail = InputValidationHelper.NormalizeEmail(request.Email);
         var normalizedPhone = InputValidationHelper.NormalizePhoneNumber(request.PhoneNumber);
 
-        InputValidationHelper.ValidatePasswordStrength(request.Password);
+        InputValidationHelper.ValidatePasswordStrength(request.Password, normalizedEmail, fullName);
         if (!string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
             throw new DomainValidationException("Passwords do not match.", "PASSWORD_MISMATCH");
 
@@ -104,6 +116,7 @@ public sealed class AuthService : IAuthService
     public async Task<AuthResponse> LoginAsync(
         LoginRequest request,
         string? ipAddress,
+        string? userAgent = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -114,8 +127,12 @@ public sealed class AuthService : IAuthService
         var normalizedEmail = InputValidationHelper.NormalizeEmail(request.Email);
         var user = await _userRepository.GetByEmailAsync(normalizedEmail, ct);
 
-        if (user is null || user.IsDeleted)
+        if (user is null || user.IsDeleted || !user.HasPassword)
+        {
+            // Constant-work verification mitigates timing-based email enumeration.
+            RunDummyPasswordCheck(request.Password);
             throw new AuthenticationFailedException("Invalid email or password.", "INVALID_CREDENTIALS");
+        }
 
         var now = _dateTimeProvider.UtcNow;
 
@@ -152,36 +169,110 @@ public sealed class AuthService : IAuthService
             throw new AuthenticationFailedException("Invalid email or password.", "INVALID_CREDENTIALS");
         }
 
-        if (user.IsSuspended)
-        {
-            var reasonText = string.IsNullOrWhiteSpace(user.SuspensionReason)
-                ? "Please contact an administrator for assistance."
-                : $"Reason: {user.SuspensionReason}";
-
-            throw new ForbiddenAccessException(
-                $"Your account has been suspended. {reasonText}",
-                "ACCOUNT_SUSPENDED");
-        }
-
-        if (!user.IsEmailVerified)
-        {
-            throw new ForbiddenAccessException(
-                "Please verify your email address before logging in.",
-                "EMAIL_NOT_VERIFIED");
-        }
+        EnsureAccountCanSignIn(user);
 
         user.ResetLoginFailures(now);
 
-        var response = await IssueSessionTokensAsync(user, ipAddress, now, ct);
+        var response = await IssueSessionTokensAsync(user, ipAddress, userAgent, now, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation("User {UserId} authenticated successfully.", user.UserId);
         return response;
     }
 
+    public async Task<AuthResponse> LoginWithGoogleAsync(
+        GoogleLoginRequest request,
+        string? ipAddress,
+        string? userAgent = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (string.IsNullOrWhiteSpace(request.IdToken))
+            throw new DomainValidationException("Google ID token is required.", "GOOGLE_TOKEN_REQUIRED");
+
+        var googleUser = await _googleTokenValidator.ValidateIdTokenAsync(request.IdToken.Trim(), ct);
+        if (!googleUser.EmailVerified)
+            throw new ForbiddenAccessException(
+                "Your Google email address must be verified before signing in.",
+                "GOOGLE_EMAIL_UNVERIFIED");
+
+        var normalizedEmail = InputValidationHelper.NormalizeEmail(googleUser.Email);
+        var now = _dateTimeProvider.UtcNow;
+
+        var user = await _userRepository.GetByExternalProviderAsync(AuthProvider.Google, googleUser.Subject, ct)
+            ?? await _userRepository.GetByEmailAsync(normalizedEmail, ct);
+
+        if (user is not null)
+        {
+            if (user.IsDeleted)
+                throw new ForbiddenAccessException("This account is no longer active.", "ACCOUNT_INACTIVE");
+
+            if (user.IsSuspended)
+            {
+                var reasonText = string.IsNullOrWhiteSpace(user.SuspensionReason)
+                    ? "Please contact an administrator for assistance."
+                    : $"Reason: {user.SuspensionReason}";
+
+                throw new ForbiddenAccessException(
+                    $"Your account has been suspended. {reasonText}",
+                    "ACCOUNT_SUSPENDED");
+            }
+
+            if (user.ExternalProviderId is null)
+            {
+                user.LinkExternalProvider(AuthProvider.Google, googleUser.Subject, now);
+            }
+            else if (user.AuthProvider != AuthProvider.Google ||
+                     !string.Equals(user.ExternalProviderId, googleUser.Subject, StringComparison.Ordinal))
+            {
+                throw new AuthenticationFailedException(
+                    "Unable to verify linked Google account identity.",
+                    "EXTERNAL_IDENTITY_MISMATCH");
+            }
+
+            user.ResetLoginFailures(now);
+        }
+        else
+        {
+            if (await _userRepository.ExistsByEmailAsync(normalizedEmail, ct: ct))
+            {
+                throw new ForbiddenAccessException(
+                    "This email address is associated with a deactivated account.",
+                    "ACCOUNT_INACTIVE");
+            }
+
+            var displayName = string.IsNullOrWhiteSpace(googleUser.FullName)
+                ? normalizedEmail.Split('@')[0]
+                : googleUser.FullName.Trim();
+
+            if (displayName.Length > 100)
+                displayName = displayName[..100];
+
+            user = User.CreateExternalUser(
+                displayName,
+                normalizedEmail,
+                AuthProvider.Google,
+                googleUser.Subject,
+                now);
+
+            await _userRepository.AddAsync(user, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            _logger.LogInformation("Provisioned new Google student user {UserId} ({Email}).", user.UserId, user.Email);
+        }
+
+        var response = await IssueSessionTokensAsync(user, ipAddress, userAgent, now, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("User {UserId} signed in via Google.", user.UserId);
+        return response;
+    }
+
     public async Task<AuthResponse> RefreshTokenAsync(
         string refreshToken,
         string? ipAddress,
+        string? userAgent = null,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
@@ -223,11 +314,7 @@ public sealed class AuthService : IAuthService
         if (user.IsDeleted)
             throw new AuthenticationFailedException("Account is no longer active.", "ACCOUNT_INACTIVE");
 
-        if (user.IsSuspended)
-            throw new ForbiddenAccessException("Your account has been suspended.", "ACCOUNT_SUSPENDED");
-
-        if (!user.IsEmailVerified)
-            throw new ForbiddenAccessException("Email verification is required.", "EMAIL_NOT_VERIFIED");
+        EnsureAccountCanSignIn(user);
 
         var (accessToken, accessExpiresAt) = _jwtTokenService.GenerateAccessToken(user);
         var (newRawRefresh, newRefreshHash, newRefreshExpiresAt) = _jwtTokenService.GenerateRefreshToken(now);
@@ -239,7 +326,8 @@ public sealed class AuthService : IAuthService
             newRefreshHash,
             newRefreshExpiresAt,
             now,
-            ipAddress);
+            ipAddress,
+            userAgent);
 
         await _refreshTokenRepository.AddAsync(replacementToken, ct);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -278,9 +366,54 @@ public sealed class AuthService : IAuthService
         }
     }
 
+    public async Task<MessageResponse> LogoutAllAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await _userRepository.GetActiveByIdAsync(userId, ct);
+        if (user is null)
+            throw new ResourceNotFoundException("User account not found.", "USER_NOT_FOUND");
+
+        var now = _dateTimeProvider.UtcNow;
+        user.RotateSecurityStamp(now);
+        await RevokeAllActiveTokensForUserAsync(userId, now, "User logged out from all devices", ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        _logger.LogInformation("User {UserId} revoked all active sessions and rotated security stamp.", userId);
+
+        return new MessageResponse("All active sessions have been signed out.");
+    }
+
+    private void RunDummyPasswordCheck(string candidatePassword)
+    {
+        var dummyUser = new User("Timing Dummy", "dummy@borrowly.invalid", "DUMMY", "96170000000", UserRole.Student);
+        _dummyPasswordHash ??= _passwordHasher.HashPassword(dummyUser, "DummyConstantWork#2026");
+        _passwordHasher.VerifyPassword(dummyUser, _dummyPasswordHash, candidatePassword);
+    }
+
+    private static void EnsureAccountCanSignIn(User user)
+    {
+        if (user.IsSuspended)
+        {
+            var reasonText = string.IsNullOrWhiteSpace(user.SuspensionReason)
+                ? "Please contact an administrator for assistance."
+                : $"Reason: {user.SuspensionReason}";
+
+            throw new ForbiddenAccessException(
+                $"Your account has been suspended. {reasonText}",
+                "ACCOUNT_SUSPENDED");
+        }
+
+        if (!user.IsEmailVerified)
+        {
+            throw new ForbiddenAccessException(
+                "Please verify your email address before logging in.",
+                "EMAIL_NOT_VERIFIED");
+        }
+    }
+
     private async Task<AuthResponse> IssueSessionTokensAsync(
         User user,
         string? ipAddress,
+        string? userAgent,
         DateTime utcNow,
         CancellationToken ct)
     {
@@ -292,7 +425,8 @@ public sealed class AuthService : IAuthService
             refreshHash,
             refreshExpiresAt,
             utcNow,
-            ipAddress);
+            ipAddress,
+            userAgent);
 
         await _refreshTokenRepository.AddAsync(refreshEntity, ct);
 
@@ -323,5 +457,7 @@ public sealed class AuthService : IAuthService
         user.Email,
         user.PhoneNumber,
         user.Role.ToString(),
-        user.IsEmailVerified);
+        user.IsEmailVerified,
+        user.AuthProvider.ToString(),
+        user.HasPassword);
 }

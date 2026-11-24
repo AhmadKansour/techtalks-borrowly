@@ -8,6 +8,25 @@ public static class InputValidationHelper
     public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 128;
 
+    private static readonly HashSet<string> CommonBreachedPasswords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Password1",
+        "Password123",
+        "Password123!",
+        "Passw0rd1",
+        "Qwerty123",
+        "Qwerty1234",
+        "Welcome123",
+        "Admin123",
+        "Admin1234",
+        "12345678Aa",
+        "Aa123456",
+        "Abcd1234",
+        "Changeme123",
+        "Borrowly123",
+        "Letmein123"
+    };
+
     public static string NormalizeEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
@@ -47,7 +66,10 @@ public static class InputValidationHelper
         return digits;
     }
 
-    public static void ValidatePasswordStrength(string? password)
+    public static void ValidatePasswordStrength(
+        string? password,
+        string? email = null,
+        string? fullName = null)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new DomainValidationException("Password is required.", "PASSWORD_REQUIRED");
@@ -77,5 +99,37 @@ public static class InputValidationHelper
             throw new DomainValidationException(
                 "Password must contain at least one uppercase letter, one lowercase letter, and one digit.",
                 "WEAK_PASSWORD");
+
+        if (CommonBreachedPasswords.Contains(password.Trim()))
+            throw new DomainValidationException(
+                "This password is too common and appears in known password breach lists. Please choose a stronger password.",
+                "COMMON_PASSWORD_REJECTED");
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var localPart = email.Split('@')[0].Trim();
+            if (localPart.Length >= 4 &&
+                password.Contains(localPart, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DomainValidationException(
+                    "Password must not contain your email address.",
+                    "PASSWORD_CONTAINS_PERSONAL_INFO");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(fullName))
+        {
+            var tokens = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var token in tokens)
+            {
+                if (token.Length >= 4 &&
+                    password.Contains(token, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new DomainValidationException(
+                        "Password must not contain your name.",
+                        "PASSWORD_CONTAINS_PERSONAL_INFO");
+                }
+            }
+        }
     }
 }

@@ -17,6 +17,8 @@ public class RefreshToken
 
     public string? CreatedByIp { get; private set; }
 
+    public string? UserAgent { get; private set; }
+
     public DateTime? RevokedAt { get; private set; }
 
     public string? RevokedReason { get; private set; }
@@ -32,7 +34,8 @@ public class RefreshToken
         string tokenHash,
         DateTime expiresAt,
         DateTime createdAt,
-        string? createdByIp = null)
+        string? createdByIp = null,
+        string? userAgent = null)
     {
         if (userId <= 0)
             throw new ArgumentOutOfRangeException(nameof(userId), "User ID must be greater than zero.");
@@ -48,6 +51,9 @@ public class RefreshToken
         ExpiresAt = expiresAt;
         CreatedAt = createdAt;
         CreatedByIp = string.IsNullOrWhiteSpace(createdByIp) ? null : createdByIp.Trim();
+        UserAgent = string.IsNullOrWhiteSpace(userAgent)
+            ? null
+            : userAgent.Trim()[..Math.Min(userAgent.Trim().Length, 300)];
     }
 
     public bool IsExpired(DateTime utcNow) => utcNow >= ExpiresAt;

@@ -19,6 +19,11 @@ public interface IUserRepository
 
     Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken ct = default);
 
+    Task<User?> GetByExternalProviderAsync(
+        AuthProvider provider,
+        string externalProviderId,
+        CancellationToken ct = default);
+
     Task<bool> ExistsByEmailAsync(string normalizedEmail, int? excludeUserId = null, CancellationToken ct = default);
 
     Task<bool> ExistsByPhoneAsync(string normalizedPhone, int? excludeUserId = null, CancellationToken ct = default);

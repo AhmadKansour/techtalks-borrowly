@@ -43,6 +43,24 @@ public interface IEmailSender
         string verificationCode,
         int expiresInMinutes,
         CancellationToken ct = default);
+
+    Task SendPasswordResetCodeAsync(
+        string toEmail,
+        string fullName,
+        string resetCode,
+        int expiresInMinutes,
+        CancellationToken ct = default);
+}
+
+public sealed record GoogleUserInfo(
+    string Subject,
+    string Email,
+    string FullName,
+    bool EmailVerified);
+
+public interface IGoogleTokenValidator
+{
+    Task<GoogleUserInfo> ValidateIdTokenAsync(string idToken, CancellationToken ct = default);
 }
 
 public interface ICurrentUserService
