@@ -4,6 +4,7 @@ import "./styles/appPages.css";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AdminDashboard from "./pages/AdminDashboard";
+import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
 import VerifyEmail from "./pages/VerifyEmail";
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/login" element={<Login initialMode="login" />} />
           <Route path="/register" element={<Login initialMode="register" />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route
             path="/profile"
             element={

@@ -609,3 +609,154 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Google OAuth divider & wrapper */
+.oauth-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #6b7b72;
+  font-size: 13px;
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #d6dcd7;
+}
+
+.google-btn-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.forgot-password-row {
+  text-align: right;
+  margin-top: -6px;
+}
+
+.forgot-password-row a {
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Honeypot bot trap */
+.honeypot-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Password strength meter */
+.password-strength {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+.strength-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8e4;
+  overflow: hidden;
+}
+
+.strength-bar-fill {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.strength-weak {
+  background: #c0392b;
+}
+
+.strength-medium {
+  background: var(--amber);
+}
+
+.strength-strong {
+  background: #1e7e44;
+}
+
+.strength-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: #4f6258;
+}
+
+.strength-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.check-ok {
+  color: #1e7e44;
+  font-weight: 600;
+}
+
+.check-missing {
+  color: #7c8b82;
+}
+
+.status-provider {
+  background: #e9eee9;
+  color: var(--forest);
+}
+
+.sessions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sessions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.session-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #e2e8e4;
+  border-radius: 10px;
+  background: #fafbf9;
+}
+
+.session-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--forest);
+}
+
+.session-meta {
+  font-size: 12px;
+  color: #5c6e64;
+  margin-top: 4px;
+}

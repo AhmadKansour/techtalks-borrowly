@@ -1,6 +1,7 @@
 import Register from "./Register";
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 import { useAuth } from "../context/AuthContext";
 import { extractApiError } from "../services/api";
 import studentEquipment from "../assets/student-equipment.png";
@@ -195,6 +196,10 @@ export default function Login({ initialMode = "login" }) {
               onChange={(e) => setPassword(e.target.value)}
             />
 
+            <div className="forgot-password-row">
+              <Link to="/forgot-password">Forgot password?</Link>
+            </div>
+
             {error && (
               <div className="error" role="alert">
                 <span>{error}</span>
@@ -217,6 +222,8 @@ export default function Login({ initialMode = "login" }) {
             <button type="submit" className="login-button" disabled={submitting}>
               {submitting ? "Logging In..." : "Log In"}
             </button>
+
+            <GoogleSignInButton text="continue_with" onError={setError} />
 
             <p className="register-text">
               New here?{" "}

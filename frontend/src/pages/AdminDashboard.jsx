@@ -359,7 +359,7 @@ export default function AdminDashboard() {
                           </div>
                           <div className="user-cell-email">{u.email}</div>
                         </td>
-                        <td>{u.phoneNumber}</td>
+                        <td>{u.phoneNumber || "—"}</td>
                         <td>
                           <span className={`role-badge ${isAdminTarget ? "role-admin" : "role-student"}`}>
                             {u.role}
@@ -657,7 +657,8 @@ export default function AdminDashboard() {
             <dl className="summary-meta">
               <div><dt>Full Name</dt><dd>{detailUser.fullName}</dd></div>
               <div><dt>Email</dt><dd>{detailUser.email}</dd></div>
-              <div><dt>Phone</dt><dd>{detailUser.phoneNumber}</dd></div>
+              <div><dt>Phone</dt><dd>{detailUser.phoneNumber || "Not provided"}</dd></div>
+              <div><dt>Auth Provider</dt><dd>{detailUser.authProvider}</dd></div>
               <div><dt>Role</dt><dd>{detailUser.role}</dd></div>
               <div><dt>Verified</dt><dd>{detailUser.isEmailVerified ? `Yes (${new Date(detailUser.emailVerifiedAt).toLocaleString()})` : "No"}</dd></div>
               <div><dt>Failed Logins</dt><dd>{detailUser.failedLoginAttempts}</dd></div>

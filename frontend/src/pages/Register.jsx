@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import GoogleSignInButton from "../components/GoogleSignInButton";
+import PasswordStrengthMeter from "../components/PasswordStrengthMeter";
 import { useAuth } from "../context/AuthContext";
 import { extractApiError } from "../services/api";
 
@@ -13,6 +15,7 @@ export default function Register({ onLogin }) {
     phone: "",
     password: "",
     confirmPassword: "",
+    website: "",
   });
 
   const [error, setError] = useState("");
@@ -36,6 +39,7 @@ export default function Register({ onLogin }) {
       phone,
       password,
       confirmPassword,
+      website,
     } = form;
 
     if (
@@ -92,6 +96,7 @@ export default function Register({ onLogin }) {
         phoneNumber: `961${cleanPhone}`,
         password,
         confirmPassword,
+        website,
       });
 
       navigate("/verify-email", {
@@ -112,6 +117,19 @@ export default function Register({ onLogin }) {
     <form className="auth-card" onSubmit={handleSubmit} noValidate>
       <h2>Join Borrowly!</h2>
       <p>Create an account to borrow and share student equipment.</p>
+
+      <div className="honeypot-field" aria-hidden="true">
+        <label htmlFor="website">Website</label>
+        <input
+          id="website"
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={form.website}
+          onChange={handleChange}
+        />
+      </div>
 
       <label htmlFor="fullName">Full name</label>
       <input
@@ -161,6 +179,8 @@ export default function Register({ onLogin }) {
         onChange={handleChange}
       />
 
+      <PasswordStrengthMeter password={form.password} />
+
       <label htmlFor="confirmPassword">Confirm password</label>
       <input
         id="confirmPassword"
@@ -181,6 +201,8 @@ export default function Register({ onLogin }) {
       <button type="submit" className="login-button" disabled={submitting}>
         {submitting ? "Creating Account..." : "Create Account"}
       </button>
+
+      <GoogleSignInButton text="signup_with" onError={setError} />
 
       <p className="register-text">
         Already have an account?{" "}

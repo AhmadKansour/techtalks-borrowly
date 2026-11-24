@@ -46,6 +46,8 @@ export function AuthProvider({ children }) {
             phoneNumber: res.data.phoneNumber,
             role: res.data.role,
             isEmailVerified: res.data.isEmailVerified,
+            authProvider: res.data.authProvider,
+            hasPassword: res.data.hasPassword,
           },
         };
         setStoredSession(updated);
@@ -73,6 +75,13 @@ export function AuthProvider({ children }) {
     return res.data;
   }, []);
 
+  const loginWithGoogle = useCallback(async (idToken) => {
+    const res = await api.post("/auth/google", { idToken });
+    setStoredSession(res.data);
+    setSession(res.data);
+    return res.data;
+  }, []);
+
   const register = useCallback(async (payload) => {
     const res = await api.post("/auth/register", payload);
     return res.data;
@@ -85,6 +94,21 @@ export function AuthProvider({ children }) {
 
   const resendVerification = useCallback(async (email) => {
     const res = await api.post("/auth/resend-verification", { email });
+    return res.data;
+  }, []);
+
+  const forgotPassword = useCallback(async (email) => {
+    const res = await api.post("/auth/forgot-password", { email });
+    return res.data;
+  }, []);
+
+  const verifyResetCode = useCallback(async (email, code) => {
+    const res = await api.post("/auth/verify-reset-code", { email, code });
+    return res.data;
+  }, []);
+
+  const resetPassword = useCallback(async (payload) => {
+    const res = await api.post("/auth/reset-password", payload);
     return res.data;
   }, []);
 
@@ -101,6 +125,14 @@ export function AuthProvider({ children }) {
     }
   }, [forceClearAuth]);
 
+  const logoutAll = useCallback(async () => {
+    try {
+      await api.post("/auth/logout-all");
+    } finally {
+      forceClearAuth();
+    }
+  }, [forceClearAuth]);
+
   const updateUserSnapshot = useCallback((profileData) => {
     setSession((prev) => {
       if (!prev) return prev;
@@ -112,6 +144,8 @@ export function AuthProvider({ children }) {
           phoneNumber: profileData.phoneNumber,
           role: profileData.role ?? prev.user.role,
           isEmailVerified: profileData.isEmailVerified ?? prev.user.isEmailVerified,
+          authProvider: profileData.authProvider ?? prev.user.authProvider,
+          hasPassword: profileData.hasPassword ?? prev.user.hasPassword,
         },
       };
       setStoredSession(next);
@@ -127,10 +161,15 @@ export function AuthProvider({ children }) {
       isAdmin: session?.user?.role === "Admin",
       initializing,
       login,
+      loginWithGoogle,
       register,
       verifyEmail,
       resendVerification,
+      forgotPassword,
+      verifyResetCode,
+      resetPassword,
       logout,
+      logoutAll,
       updateUserSnapshot,
       forceClearAuth,
     }),
@@ -138,10 +177,15 @@ export function AuthProvider({ children }) {
       session,
       initializing,
       login,
+      loginWithGoogle,
       register,
       verifyEmail,
       resendVerification,
+      forgotPassword,
+      verifyResetCode,
+      resetPassword,
       logout,
+      logoutAll,
       updateUserSnapshot,
       forceClearAuth,
     ]
