@@ -1,4 +1,3 @@
-
 using System.Net.Mail;
 using Borrowly.Domain.Common;
 using Borrowly.Domain.Enums;
@@ -7,7 +6,7 @@ namespace Borrowly.Domain.Entities;
 
 /// <summary>
 /// Represents a Borrowly platform user.
-/// Encapsulates account data and suspension business rules.
+/// Encapsulates account data, security state, verification, lockout, and suspension business rules.
 /// </summary>
 public class User : IAuditableEntity
 {
@@ -23,6 +22,16 @@ public class User : IAuditableEntity
 
     public UserRole Role { get; private set; }
 
+    public bool IsEmailVerified { get; private set; }
+
+    public DateTime? EmailVerifiedAt { get; private set; }
+
+    public string SecurityStamp { get; private set; } = null!;
+
+    public int FailedLoginAttempts { get; private set; }
+
+    public DateTime? LockoutEnd { get; private set; }
+
     public bool IsSuspended { get; private set; }
 
     public string? SuspensionReason { get; private set; }
@@ -31,6 +40,12 @@ public class User : IAuditableEntity
 
     public int? SuspendedByUserId { get; private set; }
 
+    public bool IsDeleted { get; private set; }
+
+    public DateTime? DeletedAt { get; private set; }
+
+    public int? DeletedByUserId { get; private set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
@@ -38,8 +53,16 @@ public class User : IAuditableEntity
     // Navigation properties
     public User? SuspendedBy { get; private set; }
 
+    public User? DeletedBy { get; private set; }
+
     public ICollection<Equipment> Equipments { get; private set; }
         = new List<Equipment>();
+
+    public ICollection<RefreshToken> RefreshTokens { get; private set; }
+        = new List<RefreshToken>();
+
+    public ICollection<EmailVerificationCode> VerificationCodes { get; private set; }
+        = new List<EmailVerificationCode>();
 
     // Required by EF Core
     protected User() { }
@@ -65,8 +88,116 @@ public class User : IAuditableEntity
             throw new ArgumentOutOfRangeException(nameof(role));
 
         Role = role;
+        IsEmailVerified = false;
+        SecurityStamp = GenerateSecurityStamp();
+        FailedLoginAttempts = 0;
         IsSuspended = false;
+        IsDeleted = false;
         CreatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Updates the user's mutable profile information.
+    /// </summary>
+    public void UpdateProfile(string fullName, string phoneNumber, DateTime utcNow)
+    {
+        EnsureNotDeleted();
+
+        FullName = NormalizeRequired(fullName, 100, nameof(fullName));
+        PhoneNumber = NormalizePhoneNumber(phoneNumber);
+        UpdatedAt = utcNow;
+    }
+
+    /// <summary>
+    /// Replaces the password hash and rotates the security stamp to invalidate active sessions.
+    /// </summary>
+    public void ChangePassword(string newPasswordHash, DateTime utcNow)
+    {
+        EnsureNotDeleted();
+
+        PasswordHash = NormalizeRequired(newPasswordHash, 255, nameof(newPasswordHash));
+        RotateSecurityStamp(utcNow);
+    }
+
+    /// <summary>
+    /// Marks the user's email address as verified.
+    /// </summary>
+    public void MarkEmailVerified(DateTime utcNow)
+    {
+        EnsureNotDeleted();
+
+        if (IsEmailVerified)
+            return;
+
+        IsEmailVerified = true;
+        EmailVerifiedAt = utcNow;
+        UpdatedAt = utcNow;
+    }
+
+    /// <summary>
+    /// Updates the user's role when performed by an administrator.
+    /// </summary>
+    public void UpdateRole(UserRole newRole, User administrator, DateTime utcNow)
+    {
+        ArgumentNullException.ThrowIfNull(administrator);
+        EnsureNotDeleted();
+
+        if (administrator.Role != UserRole.Admin)
+            throw new InvalidOperationException(
+                "Only administrators can change user roles.");
+
+        if (!Enum.IsDefined(newRole))
+            throw new ArgumentOutOfRangeException(nameof(newRole));
+
+        if (administrator.UserId == UserId && UserId != 0 && newRole != Role)
+            throw new InvalidOperationException(
+                "An administrator cannot change their own role.");
+
+        if (Role == newRole)
+            return;
+
+        Role = newRole;
+        RotateSecurityStamp(utcNow);
+    }
+
+    /// <summary>
+    /// Records a failed login attempt and locks the account when the threshold is reached.
+    /// </summary>
+    public void RecordFailedLogin(int maxAttempts, TimeSpan lockoutDuration, DateTime utcNow)
+    {
+        if (maxAttempts <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxAttempts));
+
+        FailedLoginAttempts++;
+
+        if (FailedLoginAttempts >= maxAttempts)
+        {
+            LockoutEnd = utcNow.Add(lockoutDuration);
+        }
+
+        UpdatedAt = utcNow;
+    }
+
+    /// <summary>
+    /// Clears failed login tracking after a successful authentication.
+    /// </summary>
+    public void ResetLoginFailures(DateTime utcNow)
+    {
+        if (FailedLoginAttempts == 0 && LockoutEnd is null)
+            return;
+
+        FailedLoginAttempts = 0;
+        LockoutEnd = null;
+        UpdatedAt = utcNow;
+    }
+
+    public bool IsLockedOut(DateTime utcNow) =>
+        LockoutEnd.HasValue && LockoutEnd.Value > utcNow;
+
+    public void RotateSecurityStamp(DateTime utcNow)
+    {
+        SecurityStamp = GenerateSecurityStamp();
+        UpdatedAt = utcNow;
     }
 
     /// <summary>
@@ -75,6 +206,7 @@ public class User : IAuditableEntity
     public void Suspend(User administrator, string reason)
     {
         ArgumentNullException.ThrowIfNull(administrator);
+        EnsureNotDeleted();
 
         if (administrator.Role != UserRole.Admin)
             throw new InvalidOperationException(
@@ -104,11 +236,12 @@ public class User : IAuditableEntity
                 "Suspension reason cannot exceed 300 characters.",
                 nameof(reason));
 
+        var now = DateTime.UtcNow;
         IsSuspended = true;
         SuspensionReason = reason;
-        SuspendedAt = DateTime.UtcNow;
+        SuspendedAt = now;
         SuspendedByUserId = administrator.UserId;
-        UpdatedAt = DateTime.UtcNow;
+        RotateSecurityStamp(now);
     }
 
     /// <summary>
@@ -117,6 +250,8 @@ public class User : IAuditableEntity
     /// </summary>
     public void Reactivate()
     {
+        EnsureNotDeleted();
+
         if (!IsSuspended)
             throw new InvalidOperationException(
                 "This account is not suspended.");
@@ -127,6 +262,45 @@ public class User : IAuditableEntity
         SuspendedByUserId = null;
         UpdatedAt = DateTime.UtcNow;
     }
+
+    /// <summary>
+    /// Soft-deletes a user account while preserving historical equipment and borrowing audit records.
+    /// </summary>
+    public void SoftDelete(User administrator, DateTime utcNow)
+    {
+        ArgumentNullException.ThrowIfNull(administrator);
+
+        if (administrator.Role != UserRole.Admin)
+            throw new InvalidOperationException(
+                "Only administrators can remove users.");
+
+        if (IsDeleted)
+            throw new InvalidOperationException(
+                "This user has already been removed.");
+
+        if (administrator.UserId == UserId && UserId != 0)
+            throw new InvalidOperationException(
+                "An administrator cannot remove their own account.");
+
+        if (Role == UserRole.Admin)
+            throw new InvalidOperationException(
+                "Administrator accounts cannot be removed directly. Demote the account first.");
+
+        IsDeleted = true;
+        DeletedAt = utcNow;
+        DeletedByUserId = administrator.UserId;
+        RotateSecurityStamp(utcNow);
+    }
+
+    private void EnsureNotDeleted()
+    {
+        if (IsDeleted)
+            throw new InvalidOperationException(
+                "Removed accounts cannot be modified.");
+    }
+
+    private static string GenerateSecurityStamp() =>
+        Guid.NewGuid().ToString("N");
 
     private static string NormalizeRequired(
         string value,
