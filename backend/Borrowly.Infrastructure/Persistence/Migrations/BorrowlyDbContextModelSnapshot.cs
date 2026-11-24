@@ -101,6 +101,58 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.ToTable("CATEGORY", (string)null);
                 });
 
+            modelBuilder.Entity("Borrowly.Domain.Entities.EmailVerificationCode", b =>
+                {
+                    b.Property<int>("VerificationCodeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VerificationCodeId"));
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsUsed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("MaxAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("VerificationCodeId");
+
+                    b.HasIndex("UserId", "Purpose", "IsUsed");
+
+                    b.ToTable("EMAIL_VERIFICATION_CODE", (string)null);
+                });
+
             modelBuilder.Entity("Borrowly.Domain.Entities.Equipment", b =>
                 {
                     b.Property<int>("EquipmentId")
@@ -222,6 +274,53 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.ToTable("HANDOVER_RECORD", (string)null);
                 });
 
+            modelBuilder.Entity("Borrowly.Domain.Entities.RefreshToken", b =>
+                {
+                    b.Property<int>("RefreshTokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RefreshTokenId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("nvarchar(45)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("RefreshTokenId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "RevokedAt");
+
+                    b.ToTable("REFRESH_TOKEN", (string)null);
+                });
+
             modelBuilder.Entity("Borrowly.Domain.Entities.ReturnRecord", b =>
                 {
                     b.Property<int>("RequestId")
@@ -285,18 +384,45 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("nvarchar(254)");
+
+                    b.Property<DateTime?>("EmailVerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FailedLoginAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsEmailVerified")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsSuspended")
                         .HasColumnType("bit");
+
+                    b.Property<DateTime?>("LockoutEnd")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -313,6 +439,13 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasDefaultValue("");
+
                     b.Property<DateTime?>("SuspendedAt")
                         .HasColumnType("datetime2");
 
@@ -328,8 +461,12 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
 
                     b.HasKey("UserId");
 
+                    b.HasIndex("DeletedByUserId");
+
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("IsDeleted");
 
                     b.HasIndex("PhoneNumber")
                         .IsUnique();
@@ -356,6 +493,17 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.Navigation("Borrower");
 
                     b.Navigation("Equipment");
+                });
+
+            modelBuilder.Entity("Borrowly.Domain.Entities.EmailVerificationCode", b =>
+                {
+                    b.HasOne("Borrowly.Domain.Entities.User", "User")
+                        .WithMany("VerificationCodes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Borrowly.Domain.Entities.Equipment", b =>
@@ -406,6 +554,17 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.Navigation("BorrowingRequest");
                 });
 
+            modelBuilder.Entity("Borrowly.Domain.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("Borrowly.Domain.Entities.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Borrowly.Domain.Entities.ReturnRecord", b =>
                 {
                     b.HasOne("Borrowly.Domain.Entities.User", null)
@@ -431,10 +590,17 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Borrowly.Domain.Entities.User", b =>
                 {
+                    b.HasOne("Borrowly.Domain.Entities.User", "DeletedBy")
+                        .WithMany()
+                        .HasForeignKey("DeletedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Borrowly.Domain.Entities.User", "SuspendedBy")
                         .WithMany()
                         .HasForeignKey("SuspendedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DeletedBy");
 
                     b.Navigation("SuspendedBy");
                 });
@@ -461,6 +627,10 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Borrowly.Domain.Entities.User", b =>
                 {
                     b.Navigation("Equipments");
+
+                    b.Navigation("RefreshTokens");
+
+                    b.Navigation("VerificationCodes");
                 });
 #pragma warning restore 612, 618
         }

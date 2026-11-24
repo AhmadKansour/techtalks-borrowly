@@ -1,4 +1,3 @@
-
 using Borrowly.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -46,6 +45,26 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        // Email Verification & Account Security
+        builder.Property(u => u.IsEmailVerified)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(u => u.EmailVerifiedAt)
+            .HasColumnType("datetime2");
+
+        builder.Property(u => u.SecurityStamp)
+            .IsRequired()
+            .HasMaxLength(64)
+            .HasDefaultValue("");
+
+        builder.Property(u => u.FailedLoginAttempts)
+            .IsRequired()
+            .HasDefaultValue(0);
+
+        builder.Property(u => u.LockoutEnd)
+            .HasColumnType("datetime2");
+
         // Suspension Information
         builder.Property(u => u.IsSuspended)
             .IsRequired();
@@ -61,6 +80,21 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasForeignKey(u => u.SuspendedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Soft Delete Information
+        builder.Property(u => u.IsDeleted)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(u => u.DeletedAt)
+            .HasColumnType("datetime2");
+
+        builder.HasOne(u => u.DeletedBy)
+            .WithMany()
+            .HasForeignKey(u => u.DeletedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(u => u.IsDeleted);
+
         // Audit Information
         builder.Property(u => u.CreatedAt)
             .IsRequired()
@@ -73,6 +107,16 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasMany(u => u.Equipments)
             .WithOne(e => e.Owner)
             .HasForeignKey(e => e.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(u => u.RefreshTokens)
+            .WithOne(rt => rt.User)
+            .HasForeignKey(rt => rt.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(u => u.VerificationCodes)
+            .WithOne(vc => vc.User)
+            .HasForeignKey(vc => vc.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,6 +1,4 @@
-
 using Borrowly.Domain.Entities;
-using Borrowly.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Borrowly.Infrastructure.Persistence;
@@ -27,6 +25,11 @@ public class BorrowlyDbContext : DbContext
     public DbSet<HandoverRecord> HandoverRecords => Set<HandoverRecord>();
 
     public DbSet<ReturnRecord> ReturnRecords => Set<ReturnRecord>();
+
+    // Authentication & Verification Entities
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<EmailVerificationCode> EmailVerificationCodes => Set<EmailVerificationCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
