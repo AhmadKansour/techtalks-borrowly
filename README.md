@@ -218,6 +218,7 @@ Open:
 ```text
 http://localhost:5173
 ```
+
 ## Database Setup
 
 Configure `VITE_API_BASE_URL` for the local backend address when API integration is used.
@@ -263,6 +264,7 @@ Workflow file:
 Changes must pass the CI checks before they are considered ready for merging.
 
 Automated deployment is not configured yet.
+
 ## Running with Docker
 
 Borrowly can also be run using Docker Compose. This option starts the frontend, backend, and SQL Server database together.
@@ -328,6 +330,7 @@ View application logs:
 ```bash
 docker compose logs -f
 ```
+
 ~
 Stop containers and remove the database volume:
 
@@ -377,7 +380,6 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 
 ## Current Project Status
 
-
 **Completed infrastructure:**
 
 - React frontend and ASP.NET Core Web API project setup.
@@ -402,4 +404,4 @@ Payments, delivery, in-app chat, reviews, and native mobile applications are out
 - Development sprint planning and implementation
 
 - Development sprint planning and implementation.
- fc1cc2fcb5aca4522ed5dc22f1d9913da98f38c3
+  fc1cc2fcb5aca4522ed5dc22f1d9913da98f38c3

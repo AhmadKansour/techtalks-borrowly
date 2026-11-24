@@ -35,6 +35,8 @@ public class ReturnRecord
 
     public User? ResolvedByAdmin { get; private set; }
 
+    public User? FinalizedByAdmin { get; private set; }
+
     // Required by Entity Framework Core
     protected ReturnRecord() { }
 

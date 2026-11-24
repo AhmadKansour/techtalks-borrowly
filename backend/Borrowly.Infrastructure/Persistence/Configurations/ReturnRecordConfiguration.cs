@@ -67,7 +67,7 @@ public class ReturnRecordConfiguration
         // Admin Finalization
         builder.Property(r => r.FinalizedByAdminId);
 
-        builder.HasOne<User>()
+        builder.HasOne(r => r.FinalizedByAdmin)
             .WithMany()
             .HasForeignKey(r => r.FinalizedByAdminId)
             .OnDelete(DeleteBehavior.Restrict);
