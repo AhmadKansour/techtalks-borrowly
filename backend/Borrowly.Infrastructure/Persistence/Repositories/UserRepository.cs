@@ -25,6 +25,14 @@ public sealed class UserRepository : IUserRepository
             u => u.Email == normalizedEmail && !u.IsDeleted,
             ct);
 
+    public Task<User?> GetByExternalProviderAsync(
+        AuthProvider provider,
+        string externalProviderId,
+        CancellationToken ct = default) =>
+        _dbContext.Users.FirstOrDefaultAsync(
+            u => u.AuthProvider == provider && u.ExternalProviderId == externalProviderId && !u.IsDeleted,
+            ct);
+
     public Task<bool> ExistsByEmailAsync(
         string normalizedEmail,
         int? excludeUserId = null,
@@ -66,7 +74,7 @@ public sealed class UserRepository : IUserRepository
             query = query.Where(u =>
                 u.FullName.ToLower().Contains(term) ||
                 u.Email.ToLower().Contains(term) ||
-                u.PhoneNumber.Contains(term));
+                (u.PhoneNumber != null && u.PhoneNumber.Contains(term)));
         }
 
         if (role.HasValue)

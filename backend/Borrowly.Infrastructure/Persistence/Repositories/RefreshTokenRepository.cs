@@ -13,6 +13,9 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         _dbContext = dbContext;
     }
 
+    public Task<RefreshToken?> GetByIdAsync(int refreshTokenId, CancellationToken ct = default) =>
+        _dbContext.RefreshTokens.FirstOrDefaultAsync(rt => rt.RefreshTokenId == refreshTokenId, ct);
+
     public Task<RefreshToken?> GetByTokenHashWithUserAsync(string tokenHash, CancellationToken ct = default) =>
         _dbContext.RefreshTokens
             .Include(rt => rt.User)

@@ -36,6 +36,9 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
         builder.Property(rt => rt.CreatedByIp)
             .HasMaxLength(45);
 
+        builder.Property(rt => rt.UserAgent)
+            .HasMaxLength(300);
+
         builder.Property(rt => rt.RevokedAt)
             .HasColumnType("datetime2");
 

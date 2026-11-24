@@ -33,11 +33,25 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(255);
 
         builder.Property(u => u.PhoneNumber)
-            .IsRequired()
+            .IsRequired(false)
             .HasMaxLength(30);
 
         builder.HasIndex(u => u.PhoneNumber)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[PhoneNumber] IS NOT NULL");
+
+        builder.Property(u => u.AuthProvider)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(Borrowly.Domain.Enums.AuthProvider.Local);
+
+        builder.Property(u => u.ExternalProviderId)
+            .HasMaxLength(200);
+
+        builder.HasIndex(u => new { u.AuthProvider, u.ExternalProviderId })
+            .IsUnique()
+            .HasFilter("[ExternalProviderId] IS NOT NULL");
 
         // Role
         builder.Property(u => u.Role)
