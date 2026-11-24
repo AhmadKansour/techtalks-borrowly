@@ -1,7 +1,12 @@
-
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { extractApiError } from "../services/api";
 
 export default function Register({ onLogin }) {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -11,6 +16,7 @@ export default function Register({ onLogin }) {
   });
 
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -21,7 +27,7 @@ export default function Register({ onLogin }) {
     }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
 
     const {
@@ -66,16 +72,40 @@ export default function Register({ onLogin }) {
       return;
     }
 
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      setError("Password must contain at least one uppercase letter, one lowercase letter, and one digit.");
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
 
     setError("");
+    setSubmitting(true);
 
-    // Frontend validation only.
-    // Registration API integration will be implemented in Sprint 2.
-    alert("Registration form validated! API connection coming soon.");
+    try {
+      const response = await register({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phoneNumber: `961${cleanPhone}`,
+        password,
+        confirmPassword,
+      });
+
+      navigate("/verify-email", {
+        state: {
+          email: response.email,
+          infoMessage: response.message,
+        },
+      });
+    } catch (err) {
+      const parsed = extractApiError(err, "Unable to create your account. Please try again.");
+      setError(parsed.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -125,7 +155,7 @@ export default function Register({ onLogin }) {
         id="registerPassword"
         name="password"
         type="password"
-        placeholder="Create a password"
+        placeholder="Min 8 chars (upper, lower, number)"
         autoComplete="new-password"
         value={form.password}
         onChange={handleChange}
@@ -148,8 +178,8 @@ export default function Register({ onLogin }) {
         </p>
       )}
 
-      <button type="submit" className="login-button">
-        Create Account
+      <button type="submit" className="login-button" disabled={submitting}>
+        {submitting ? "Creating Account..." : "Create Account"}
       </button>
 
       <p className="register-text">
