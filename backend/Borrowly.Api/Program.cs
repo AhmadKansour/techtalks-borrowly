@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Borrowly.Api.Configuration;
 using Borrowly.Api.Middleware;
 using Borrowly.Api.Services;
@@ -9,8 +10,10 @@ using Borrowly.Application.Common.Interfaces;
 using Borrowly.Application.DependencyInjection;
 using Borrowly.Infrastructure.DependencyInjection;
 using Borrowly.Infrastructure.Options;
+using Borrowly.Infrastructure.Persistence;
 using Borrowly.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -48,6 +51,39 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod();
+    });
+});
+
+// Configure sliding-window rate limiting on sensitive auth endpoints
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        var payload = JsonSerializer.Serialize(new
+        {
+            statusCode = StatusCodes.Status429TooManyRequests,
+            code = "RATE_LIMITED",
+            message = "Too many requests from your IP address. Please wait a moment and try again.",
+            traceId = context.HttpContext.TraceIdentifier
+        });
+        await context.HttpContext.Response.WriteAsync(payload, cancellationToken);
+    };
+
+    options.AddPolicy("AuthSensitivePolicy", httpContext =>
+    {
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetSlidingWindowLimiter(
+            partitionKey: ip,
+            factory: _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = 15,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 4,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            });
     });
 });
 
@@ -141,6 +177,7 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -153,9 +190,22 @@ else
 }
 
 app.UseCors("FrontendCors");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+if (!EF.IsDesignTime)
+{
+    try
+    {
+        await DatabaseSeeder.SeedTestUsersAsync(app.Services);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Skipped automatic test user seeding on startup.");
+    }
+}
 
 app.Run();
 

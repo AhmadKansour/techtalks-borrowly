@@ -54,6 +54,26 @@ public sealed class ProfileController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("sessions")]
+    [ProducesResponseType(typeof(IReadOnlyList<ActiveSessionResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<ActiveSessionResponse>>> GetActiveSessions(
+        [FromHeader(Name = "X-Refresh-Token")] string? currentRefreshToken,
+        CancellationToken ct)
+    {
+        var userId = GetRequiredUserId();
+        var sessions = await _profileService.GetActiveSessionsAsync(userId, currentRefreshToken, ct);
+        return Ok(sessions);
+    }
+
+    [HttpDelete("sessions/{sessionId:int}")]
+    [ProducesResponseType(typeof(MessageResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MessageResponse>> RevokeSession(int sessionId, CancellationToken ct)
+    {
+        var userId = GetRequiredUserId();
+        var result = await _profileService.RevokeSessionAsync(userId, sessionId, ct);
+        return Ok(result);
+    }
+
     private int GetRequiredUserId()
     {
         return _currentUserService.UserId

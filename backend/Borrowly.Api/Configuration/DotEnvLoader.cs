@@ -16,6 +16,7 @@ public static class DotEnvLoader
         ("JWT_SECRET_KEY", "Jwt:SecretKey"),
         ("JWT_ACCESS_TOKEN_EXPIRATION_MINUTES", "Jwt:AccessTokenExpirationMinutes"),
         ("JWT_VERIFICATION_CODE_PEPPER", "Jwt:VerificationCodePepper"),
+        ("GOOGLE_CLIENT_ID", "GoogleAuth:ClientId"),
         ("SMTP_HOST", "Smtp:Host"),
         ("SMTP_PORT", "Smtp:Port"),
         ("SMTP_ENABLE_SSL", "Smtp:EnableSsl"),
