@@ -6,6 +6,7 @@
     <Project Path="backend/Borrowly.Infrastructure/Borrowly.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Borrowly.Api.IntegrationTests/Borrowly.Api.IntegrationTests.csproj" />
     <Project Path="tests/Borrowly.Application.Tests/Borrowly.Application.Tests.csproj" />
     <Project Path="tests/Borrowly.Domain.Tests/Borrowly.Domain.Tests.csproj" />
     <Project Path="tests/Borrowly.Infrastructure.Tests/Borrowly.Infrastructure.Tests.csproj" />

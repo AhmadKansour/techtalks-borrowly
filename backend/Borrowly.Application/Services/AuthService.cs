@@ -287,22 +287,29 @@ public sealed class AuthService : IAuthService
 
         if (existingToken.IsRevoked)
         {
-            await RevokeAllActiveTokensForUserAsync(
-                existingToken.UserId,
-                now,
-                "Refresh token reuse detected",
-                ct);
+            if (!string.IsNullOrEmpty(existingToken.ReplacedByTokenHash))
+            {
+                await RevokeAllActiveTokensForUserAsync(
+                    existingToken.UserId,
+                    now,
+                    "Refresh token reuse detected",
+                    ct);
 
-            existingToken.User.RotateSecurityStamp(now);
-            await _unitOfWork.SaveChangesAsync(ct);
+                existingToken.User.RotateSecurityStamp(now);
+                await _unitOfWork.SaveChangesAsync(ct);
 
-            _logger.LogWarning(
-                "Refresh token reuse detected for user {UserId}. All active sessions revoked.",
-                existingToken.UserId);
+                _logger.LogWarning(
+                    "Refresh token reuse detected for user {UserId}. All active sessions revoked.",
+                    existingToken.UserId);
+
+                throw new AuthenticationFailedException(
+                    "Your session is no longer valid. Please log in again.",
+                    "TOKEN_REUSE_DETECTED");
+            }
 
             throw new AuthenticationFailedException(
-                "Your session is no longer valid. Please log in again.",
-                "TOKEN_REUSE_DETECTED");
+                "Refresh token has been revoked. Please log in again.",
+                "REFRESH_TOKEN_REVOKED");
         }
 
         if (existingToken.IsExpired(now))

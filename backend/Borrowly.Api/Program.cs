@@ -71,6 +71,8 @@ builder.Services.AddRateLimiter(options =>
         await context.HttpContext.Response.WriteAsync(payload, cancellationToken);
     };
 
+    var authPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:AuthPermitLimitPerMinute") ?? 15;
+
     options.AddPolicy("AuthSensitivePolicy", httpContext =>
     {
         var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -78,7 +80,7 @@ builder.Services.AddRateLimiter(options =>
             partitionKey: ip,
             factory: _ => new SlidingWindowRateLimiterOptions
             {
-                PermitLimit = 15,
+                PermitLimit = authPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 SegmentsPerWindow = 4,
                 QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
@@ -94,8 +96,14 @@ builder.Services
 
 builder.Services
     .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<IOptions<JwtOptions>>((options, jwtOptionsAccessor) =>
+    .Configure<IOptions<JwtOptions>, IServiceProvider>((options, jwtOptionsAccessor, sp) =>
     {
+        var timeProvider = sp.GetService<TimeProvider>();
+        if (timeProvider is not null)
+        {
+            options.TimeProvider = timeProvider;
+        }
+
         var jwt = jwtOptionsAccessor.Value;
         var keyBytes = string.IsNullOrWhiteSpace(jwt.SecretKey)
             ? []
