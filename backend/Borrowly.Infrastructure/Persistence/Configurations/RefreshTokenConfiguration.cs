@@ -40,6 +40,7 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
             .HasMaxLength(300);
 
         builder.Property(rt => rt.RevokedAt)
+            .IsConcurrencyToken()
             .HasColumnType("datetime2");
 
         builder.Property(rt => rt.RevokedReason)

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text.Json;
 using Borrowly.Application.Common.Exceptions;
@@ -37,6 +38,8 @@ public sealed class ExceptionHandlingMiddleware
             AuthenticationFailedException ex => (HttpStatusCode.Unauthorized, ex.Code, ex.Message),
             ForbiddenAccessException ex => (HttpStatusCode.Forbidden, ex.Code, ex.Message),
             ResourceNotFoundException ex => (HttpStatusCode.NotFound, ex.Code, ex.Message),
+            DbUpdateConcurrencyException => (HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT",
+                "The requested operation conflicts with another request. Please try again."),
             ConflictException ex => (HttpStatusCode.Conflict, ex.Code, ex.Message),
             TooManyRequestsException ex => (HttpStatusCode.TooManyRequests, ex.Code, ex.Message),
             ArgumentException ex => (HttpStatusCode.BadRequest, "VALIDATION_ERROR", ex.Message),
