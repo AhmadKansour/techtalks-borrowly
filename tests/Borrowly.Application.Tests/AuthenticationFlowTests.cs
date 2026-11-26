@@ -60,7 +60,7 @@ public class AuthenticationFlowTests
     }
 
     [Fact]
-    public async Task GoogleSignIn_ProvisionsVerifiedStudent_AndLinksExistingEmail()
+    public async Task GoogleSignIn_ProvisionsVerifiedStudent_AndRejectsAutomaticLinking()
     {
         var h = new AuthTestHarness();
         h.GoogleValidator.ValidTokens["google-id-token-new"] = new GoogleUserInfo(
@@ -80,7 +80,7 @@ public class AuthenticationFlowTests
         Assert.Null(googleAuth.User.PhoneNumber);
         Assert.Equal("Student", googleAuth.User.Role);
 
-        // Existing local verified user linking Google account
+        // Existing password-based accounts must not be linked automatically
         var local = await h.SeedVerifiedUserAsync("Maya Local", "maya@gmail.com", "96170999111", "MayaVault!77", UserRole.Student);
         h.GoogleValidator.ValidTokens["google-id-token-maya"] = new GoogleUserInfo(
             "google-sub-maya",
@@ -88,14 +88,21 @@ public class AuthenticationFlowTests
             "Maya Local",
             EmailVerified: true);
 
-        var linkedAuth = await h.AuthService.LoginWithGoogleAsync(
-            new GoogleLoginRequest("google-id-token-maya"),
+        await Assert.ThrowsAsync<ForbiddenAccessException>(() =>
+            h.AuthService.LoginWithGoogleAsync(
+                new GoogleLoginRequest("google-id-token-maya"),
+                "127.0.0.1",
+                "Chrome"));
+
+        Assert.Null(local.ExternalProviderId);
+
+        var returningAuth = await h.AuthService.LoginWithGoogleAsync(
+            new GoogleLoginRequest("google-id-token-new"),
             "127.0.0.1",
             "Chrome");
 
-        Assert.Equal(local.UserId, linkedAuth.User.UserId);
-        Assert.Equal("Google", linkedAuth.User.AuthProvider);
-        Assert.True(linkedAuth.User.HasPassword);
+        Assert.Equal(googleAuth.User.UserId, returningAuth.User.UserId);
+        Assert.Equal("Google", returningAuth.User.AuthProvider);
     }
 
     [Fact]

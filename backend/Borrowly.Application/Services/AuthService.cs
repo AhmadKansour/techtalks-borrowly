@@ -221,7 +221,9 @@ public sealed class AuthService : IAuthService
 
             if (user.ExternalProviderId is null)
             {
-                user.LinkExternalProvider(AuthProvider.Google, googleUser.Subject, now);
+                throw new ForbiddenAccessException(
+                    "Please sign in using your existing email and password.",
+                    "ACCOUNT_LINK_REQUIRED");
             }
             else if (user.AuthProvider != AuthProvider.Google ||
                      !string.Equals(user.ExternalProviderId, googleUser.Subject, StringComparison.Ordinal))
