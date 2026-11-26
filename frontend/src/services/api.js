@@ -71,6 +71,12 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+let onSessionRefreshedCallback = null;
+
+export function registerSessionRefreshedHandler(callback) {
+  onSessionRefreshedCallback = callback;
+}
+
 let refreshPromise = null;
 
 api.interceptors.response.use(
@@ -102,7 +108,11 @@ api.interceptors.response.use(
               refreshToken: currentSession.refreshToken,
             })
             .then((res) => {
+              if (getStoredSession()?.refreshToken !== currentSession.refreshToken) {
+                throw new Error("Session changed during refresh.");
+              }
               setStoredSession(res.data);
+              onSessionRefreshedCallback?.(res.data);
               return res.data;
             })
             .finally(() => {

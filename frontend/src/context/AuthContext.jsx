@@ -3,6 +3,7 @@ import api, {
   clearStoredSession,
   getStoredSession,
   registerSessionExpiredHandler,
+  registerSessionRefreshedHandler,
   setStoredSession,
 } from "../services/api";
 
@@ -19,7 +20,11 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     registerSessionExpiredHandler(forceClearAuth);
-    return () => registerSessionExpiredHandler(null);
+    registerSessionRefreshedHandler(setSession);
+    return () => {
+      registerSessionExpiredHandler(null);
+      registerSessionRefreshedHandler(null);
+    };
   }, [forceClearAuth]);
 
   useEffect(() => {
@@ -36,7 +41,8 @@ export function AuthProvider({ children }) {
         const res = await api.get("/profile");
         if (!active) return;
 
-        const latest = getStoredSession() || existing;
+        const latest = getStoredSession();
+        if (!latest || latest.user?.userId !== existing.user?.userId) return;
         const updated = {
           ...latest,
           user: {
@@ -135,11 +141,12 @@ export function AuthProvider({ children }) {
 
   const updateUserSnapshot = useCallback((profileData) => {
     setSession((prev) => {
-      if (!prev) return prev;
+      const latest = getStoredSession();
+      if (!prev || !latest || latest.user?.userId !== prev.user?.userId) return prev;
       const next = {
-        ...prev,
+        ...latest,
         user: {
-          ...prev.user,
+          ...latest.user,
           fullName: profileData.fullName,
           phoneNumber: profileData.phoneNumber,
           role: profileData.role ?? prev.user.role,
