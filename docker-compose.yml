@@ -48,6 +48,18 @@ services:
     container_name: borrowly-backend
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:-}"
+      JWT_ISSUER: "${JWT_ISSUER:-Borrowly.Api}"
+      JWT_AUDIENCE: "${JWT_AUDIENCE:-Borrowly.Client}"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      SMTP_HOST: "${SMTP_HOST:-smtp.gmail.com}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_ENABLE_SSL: "${SMTP_ENABLE_SSL:-true}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM_EMAIL: "${SMTP_FROM_EMAIL:-}"
+      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-Borrowly}"
+      Database__SeedTestUsers: "false"
       ConnectionStrings__DefaultConnection: "Server=db,1433;Database=BorrowlyDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True;"
     ports:
       - "8080:8080"

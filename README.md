@@ -218,6 +218,30 @@ Open:
 ```text
 http://localhost:5173
 ```
+
+## Authentication & Test Accounts
+
+Borrowly provides JWT authentication, Google Sign-In/Sign-Up, email verification, password recovery via Google SMTP, self-service profile & active session management, and an Admin Dashboard.
+
+### Default Seeded Test Accounts
+
+When the backend starts against SQL Server (`BorrowlyDb`), [DatabaseSeeder.cs](backend/Borrowly.Infrastructure/Persistence/DatabaseSeeder.cs) automatically creates two verified test accounts if they do not already exist:
+
+| Role | Email | Password | Dashboard Route |
+| --- | --- | --- | --- |
+| **Admin** | `admin@gmail.com` | `Admin@12345` | `/admin` (User Management Dashboard) |
+| **Student** | `student@gmail.com` | `Student@12345` | `/profile` (Student Profile & Sessions) |
+
+> **Note:** Strong test passwords (`Admin@12345`, `Student@12345`) are used to satisfy Borrowly's password complexity policy (minimum 8 characters with uppercase, lowercase, and numeric characters).
+
+### Environment Setup for Auth, Google SMTP & Google Sign-In
+
+1. Copy `.env.example` to `.env` at the repository root.
+2. Set `JWT_SECRET_KEY` (at least 32 random characters).
+3. Configure Google SMTP (`SMTP_USERNAME`, `SMTP_PASSWORD` as a Google App Password, `SMTP_FROM_EMAIL`) for email verification and password reset codes.
+4. Set `GOOGLE_CLIENT_ID` (from Google Cloud Console -> OAuth 2.0 Web Client ID) to enable the **Continue with Google** button on Login and Registration.
+
+For full architecture, API endpoints, and security documentation, see [docs/backend/AUTHENTICATION.md](docs/backend/AUTHENTICATION.md).
 ## Database Setup
 
 Configure `VITE_API_BASE_URL` for the local backend address when API integration is used.

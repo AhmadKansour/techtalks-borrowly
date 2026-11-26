@@ -2,8 +2,8 @@
 # Borrowly — Database Documentation
 
 **Author:** Mohamed Hammoud  
-**Last Updated:** 2026-11-22  
-**Status:** Implemented Database Foundation — Verification Pending
+**Last Updated:** 2026-11-25  
+**Status:** Implemented & Verified (Core Domain + Authentication Schema)
 
 ## 1. Overview
 
@@ -38,7 +38,7 @@ The database foundation has been implemented in source code. Successful database
 
 ## 3. Database Schema
 
-The database contains seven core tables:
+The database contains seven core domain tables plus two authentication tables:
 
 1. `USER`
 2. `CATEGORY`
@@ -47,6 +47,8 @@ The database contains seven core tables:
 5. `BORROWING_REQUEST`
 6. `HANDOVER_RECORD`
 7. `RETURN_RECORD`
+8. `REFRESH_TOKEN` (added in `20261124182750_AddAuthenticationAndEmailVerification`)
+9. `EMAIL_VERIFICATION_CODE` (added in `20261124182750_AddAuthenticationAndEmailVerification`)
 
 The schema supports:
 
@@ -80,6 +82,10 @@ backend/
             ├── 20261120125608_InitialCreate.Designer.cs
             ├── 20261122175922_AddAdminReturnFinalization.cs
             ├── 20261122175922_AddAdminReturnFinalization.Designer.cs
+            ├── 20261124182750_AddAuthenticationAndEmailVerification.cs
+            ├── 20261124182750_AddAuthenticationAndEmailVerification.Designer.cs
+            ├── 20261124203325_AddExternalAuthAndSessionMetadata.cs
+            ├── 20261124203325_AddExternalAuthAndSessionMetadata.Designer.cs
             └── BorrowlyDbContextModelSnapshot.cs
 ```
 
