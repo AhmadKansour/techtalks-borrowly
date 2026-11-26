@@ -100,7 +100,7 @@ public sealed class SessionAndLogoutIntegrationTests
         });
         suspendResp.EnsureSuccessStatusCode();
 
-        // Existing JWT access token is immediately rejected by SecurityStamp/IsSuspended check
+        // Existing JWT access token is immediately rejected
         Assert.Equal(HttpStatusCode.Unauthorized, (await studentClient.GetAsync("/api/profile")).StatusCode);
 
         // Refresh token is also revoked
@@ -120,7 +120,7 @@ public sealed class SessionAndLogoutIntegrationTests
         var logoutAllResp = await authed.PostAsync("/api/auth/logout-all", null);
         Assert.Equal(HttpStatusCode.OK, logoutAllResp.StatusCode);
 
-        // Both JWTs and both refresh tokens are now invalid
+        // Verify JWT rejection and revocation of both refresh tokens
         Assert.Equal(HttpStatusCode.Unauthorized, (await authed.GetAsync("/api/profile")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = s1.RefreshToken })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken = s2.RefreshToken })).StatusCode);
@@ -141,5 +141,36 @@ public sealed class SessionAndLogoutIntegrationTests
 
         Assert.Equal(HttpStatusCode.OK, results[0].StatusCode);
         Assert.True(results[1].StatusCode is HttpStatusCode.OK or HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task C11_ConcurrentRefresh_OnlyOneRequestSucceeds()
+    {
+        using var client = _factory.CreateClient();
+
+        var email = $"c11-{Guid.NewGuid():N}@university.edu";
+
+        var auth = await _factory.RegisterVerifyAndLoginAsync(
+            client, "C11 Concurrent", email, UniquePhone());
+
+        // Send two refresh requests using the same token
+        var t1 = client.PostAsJsonAsync(
+            "/api/auth/refresh",
+            new { refreshToken = auth.RefreshToken });
+
+        var t2 = client.PostAsJsonAsync(
+            "/api/auth/refresh",
+            new { refreshToken = auth.RefreshToken });
+
+        var results = await Task.WhenAll(t1, t2);
+
+        // Exactly one request must succeed
+        Assert.Single(results.Where(
+            r => r.StatusCode == HttpStatusCode.OK));
+
+        // The other request must be rejected safely
+        Assert.Single(results.Where(
+            r => r.StatusCode is HttpStatusCode.Unauthorized
+                or HttpStatusCode.Conflict));
     }
 }
