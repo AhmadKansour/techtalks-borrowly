@@ -117,9 +117,10 @@ builder.Services
             ValidAudience = jwt.Audience,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = keyBytes.Length >= 32
+            IssuerSigningKey = keyBytes.Length >= 32 &&
+                !jwt.SecretKey.StartsWith("REPLACE_WITH_", StringComparison.OrdinalIgnoreCase)
                 ? new SymmetricSecurityKey(keyBytes)
-                : new SymmetricSecurityKey(new byte[32]),
+                : throw new InvalidOperationException("A valid JWT signing key is required."),
             ClockSkew = TimeSpan.FromSeconds(30)
         };
 
@@ -203,7 +204,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-if (!EF.IsDesignTime)
+if (!EF.IsDesignTime &&
+    app.Environment.IsDevelopment() &&
+    app.Configuration.GetValue<bool>("Database:SeedTestUsers"))
 {
     try
     {
