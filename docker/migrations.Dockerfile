@@ -26,5 +26,5 @@ ENTRYPOINT [
   "backend/Borrowly.Infrastructure/Borrowly.Infrastructure.csproj",
   "--startup-project",
   "backend/Borrowly.Api/Borrowly.Api.csproj",
-  "--no-build"
+  "--configuration", "Release", "--no-build"
 ]
