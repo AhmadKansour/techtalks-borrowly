@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -15,6 +15,8 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Borrowly.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Borrowly.Api.IntegrationTests.Security;
 
@@ -37,6 +39,7 @@ public sealed class StrictRateLimitFactory : WebApplicationFactory<Program>, IAs
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+
         builder.ConfigureAppConfiguration((_, config) =>
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -45,8 +48,17 @@ public sealed class StrictRateLimitFactory : WebApplicationFactory<Program>, IAs
                 ["Jwt:Issuer"] = "Borrowly.RateLimitTests",
                 ["Jwt:Audience"] = "Borrowly.RateLimitTests.Client",
                 ["Jwt:SecretKey"] = "RateLimitTestSigningKeyAtLeast32BytesLong!",
-                // Uses default RateLimiting:AuthPermitLimitPerMinute = 15
+                ["RateLimiting:AuthPermitLimitPerMinute"] = "15"
             });
+        });
+
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<DbContextOptions<BorrowlyDbContext>>();
+            services.RemoveAll<BorrowlyDbContext>();
+
+            services.AddDbContext<BorrowlyDbContext>(options =>
+                options.UseSqlServer(_connectionString));
         });
     }
 
@@ -513,3 +525,4 @@ public sealed class SecurityAuditTests
         Assert.DoesNotContain("securityStamp", adminListJson, StringComparison.OrdinalIgnoreCase);
     }
 }
+
