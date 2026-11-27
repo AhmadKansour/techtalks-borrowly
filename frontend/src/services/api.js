@@ -124,8 +124,10 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${refreshed.accessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
-        clearStoredSession();
-        onSessionExpiredCallback?.();
+        if (getStoredSession()?.refreshToken === currentSession.refreshToken) {
+          clearStoredSession();
+          onSessionExpiredCallback?.();
+        }
         return Promise.reject(refreshError);
       }
     }
