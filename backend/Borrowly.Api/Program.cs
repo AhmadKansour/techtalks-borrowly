@@ -216,6 +216,23 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
+if (!EF.IsDesignTime)
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<BorrowlyDbContext>();
+        if (dbContext.Database.IsRelational())
+        {
+            await dbContext.Database.MigrateAsync(app.Lifetime.ApplicationStopping);
+        }
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        app.Logger.LogWarning(ex, "Could not initialize equipment categories on startup.");
+    }
+}
+
 if (!EF.IsDesignTime &&
     app.Environment.IsDevelopment() &&
     app.Configuration.GetValue<bool>("Database:SeedTestUsers"))

@@ -50,3 +50,8 @@ ASP.NET Core does not read `.env` files by default. [DotEnvLoader.cs](../../back
 ## 3. Startup Seeding (`DatabaseSeeder`)
 
 When the API boots against a relational SQL Server instance (`!EF.IsDesignTime`), [DatabaseSeeder.cs](../../backend/Borrowly.Infrastructure/Persistence/DatabaseSeeder.cs) applies any pending migrations and idempotently seeds two verified accounts (`admin@gmail.com` / `Admin@12345` and `student@gmail.com` / `Student@12345`) for local testing.
+
+
+## 4. Equipment Listings
+
+The [Equipment Listings module](EQUIPMENT_LISTINGS.md) adds Student-only equipment and category controllers, application services, and EF Core repositories. Relational startup migration also seeds the category catalog through EF Core callbacks. The category callbacks run independently of the development test-account settings. See [Category Seeding](../database/CATEGORY_SEEDING.md).
