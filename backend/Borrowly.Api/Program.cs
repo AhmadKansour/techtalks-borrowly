@@ -39,8 +39,10 @@ builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<
         BearerSecuritySchemeTransformer>();
-});
 
+    options.AddOperationTransformer<
+        BearerSecurityOperationTransformer>();
+});
 // Configure CORS for frontend dev & configured origins
 var configuredOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -215,23 +217,6 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-
-if (!EF.IsDesignTime)
-{
-    try
-    {
-        using var scope = app.Services.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<BorrowlyDbContext>();
-        if (dbContext.Database.IsRelational())
-        {
-            await dbContext.Database.MigrateAsync(app.Lifetime.ApplicationStopping);
-        }
-    }
-    catch (Exception ex) when (ex is not OperationCanceledException)
-    {
-        app.Logger.LogWarning(ex, "Could not initialize equipment categories on startup.");
-    }
-}
 
 if (!EF.IsDesignTime &&
     app.Environment.IsDevelopment() &&

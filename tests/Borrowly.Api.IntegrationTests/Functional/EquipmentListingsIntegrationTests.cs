@@ -39,6 +39,14 @@ public sealed class EquipmentListingsIntegrationTests(BorrowlyWebApplicationFact
         Assert.True(create.GetProperty("security")[0].TryGetProperty("Bearer", out _));
         Assert.Equal("bearer", document.RootElement.GetProperty("components").GetProperty("securitySchemes")
             .GetProperty("Bearer").GetProperty("scheme").GetString());
+
+
+            var login = paths.GetProperty("/api/auth/login")
+                .GetProperty("post");
+
+            Assert.True(
+                !login.TryGetProperty("security", out var security) ||
+                security.GetArrayLength() == 0);
     }
 
     [Fact]

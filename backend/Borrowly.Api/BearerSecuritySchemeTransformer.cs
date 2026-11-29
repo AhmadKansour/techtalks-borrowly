@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.OpenApi;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace Borrowly.Api.OpenApi;
@@ -13,35 +14,46 @@ public sealed class BearerSecuritySchemeTransformer
     {
         document.Components ??= new OpenApiComponents();
 
-        document.Components.SecuritySchemes =
-            new Dictionary<string, IOpenApiSecurityScheme>
+        document.Components.SecuritySchemes ??=
+            new Dictionary<string, IOpenApiSecurityScheme>();
+
+        document.Components.SecuritySchemes["Bearer"] =
+            new OpenApiSecurityScheme
             {
-                ["Bearer"] = new OpenApiSecurityScheme
-                {
-                    Type = SecuritySchemeType.Http,
-                    Scheme = "bearer",
-                    BearerFormat = "JWT",
-                    Description = "Enter your JWT access token"
-                }
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Enter your JWT access token"
             };
 
-        foreach (var path in document.Paths.Values)
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class BearerSecurityOperationTransformer
+    : IOpenApiOperationTransformer
+{
+    public Task TransformAsync(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        var metadata =
+            context.Description.ActionDescriptor.EndpointMetadata;
+
+        if (metadata.OfType<IAllowAnonymous>().Any() ||
+            !metadata.OfType<IAuthorizeData>().Any())
         {
-            if (path.Operations is null)
-                continue;
-
-            foreach (var operation in path.Operations.Values)
-            {
-                operation.Security ??= [];
-
-                operation.Security.Add(
-                    new OpenApiSecurityRequirement
-                    {
-                        [new OpenApiSecuritySchemeReference(
-                            "Bearer", document)] = []
-                    });
-            }
+            return Task.CompletedTask;
         }
+
+        operation.Security ??= [];
+
+        operation.Security.Add(
+            new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
+            });
 
         return Task.CompletedTask;
     }

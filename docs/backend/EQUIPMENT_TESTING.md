@@ -1,4 +1,4 @@
-﻿# Borrowly Equipment API Testing
+# Borrowly Equipment API Testing
 
 This guide uses Swagger for manual checks and the existing xUnit suite for repeatable SQL Server integration tests. Use a development database and test accounts.
 
@@ -24,7 +24,7 @@ dotnet ef database update --project backend/Borrowly.Infrastructure --startup-pr
 
 The equipment module adds no schema migration. See [category seeding](../database/CATEGORY_SEEDING.md) for the migration and seeding lifecycle. If using Compose for the API too, run `docker compose up -d --build backend` instead of the host `dotnet run` command.
 
-Open [host Swagger](http://localhost:5195/swagger/index.html) or [Compose Swagger](http://localhost:8080/swagger/index.html). Use the HTTP development profile.
+Open [host Swagger](http://localhost:5195/swagger/index.html) or [Compose Swagger](http://localhost:8080/swagger/index.html). Use the HTTP development profile. For local demo accounts, explicitly enable Database__SeedTestUsers before starting the host API. Demo account seeding is disabled by default.
 
 ## 2. Prepare accounts and fixtures
 

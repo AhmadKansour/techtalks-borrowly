@@ -1,4 +1,4 @@
-﻿# Borrowly Category Seeding
+# Borrowly Category Seeding
 
 Borrowly supplies default categories so listing forms can load an initialized catalog and submit actual database category IDs. The [PRD](../PRD.md) is empty. The list below comes from the implementation brief.
 
@@ -14,9 +14,9 @@ Borrowly supplies default categories so listing forms can load an initialized ca
 
 ## 2. Initialization
 
-[Infrastructure DI](../../backend/Borrowly.Infrastructure/DependencyInjection/DependencyInjection.cs) configures SQL Server and registers EF Core `UseSeeding` and `UseAsyncSeeding`. The synchronous callback supports EF tooling and the async callback supports API startup. Both call [DatabaseSeeder](../../backend/Borrowly.Infrastructure/Persistence/DatabaseSeeder.cs) and run inside EF Core's migration-lock mechanism during migration, including runs with no pending migrations.
+[Infrastructure DI](../../backend/Borrowly.Infrastructure/DependencyInjection/DependencyInjection.cs) configures SQL Server and registers EF Core `UseSeeding` and `UseAsyncSeeding`. The synchronous callback supports EF tooling and the async callback supports asynchronous database migration operations. Both call [DatabaseSeeder](../../backend/Borrowly.Infrastructure/Persistence/DatabaseSeeder.cs) and run inside EF Core's migration-lock mechanism during migration, including runs with no pending migrations.
 
-[API startup](../../backend/Borrowly.Api/Program.cs) calls `MigrateAsync` for a relational context outside design time. A startup initialization failure logs a warning. Development test-user seeding has separate environment and configuration gates. The Docker `migrate` service runs `dotnet ef database update` through its [entry point](../../docker/migrations.Dockerfile).
+Database initialization is performed explicitly through EF Core tooling or the Docker migration service. The API does not automatically migrate the database on startup. Development test-user seeding has separate environment and configuration gates. The Docker `migrate` service runs `dotnet ef database update` through its [entry point](../../docker/migrations.Dockerfile).
 
 The seeder reads existing names, builds a case-insensitive set using `StringComparer.OrdinalIgnoreCase`, and adds a `Category` entity only for each missing default. A partial catalog is filled in, a complete catalog gains no rows on repeat runs, and custom categories are preserved. SQL Server generates IDs. The unique index on `CATEGORY.Name` enforces the database's uniqueness rule, and the equipment foreign key retains existing relationships. See [CategoryConfiguration](../../backend/Borrowly.Infrastructure/Persistence/Configurations/CategoryConfiguration.cs) and [database design](DATABASE_DESIGN.md#52-category).
 
