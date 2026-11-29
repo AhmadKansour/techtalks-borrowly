@@ -89,6 +89,15 @@ public class Equipment : IAuditableEntity
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public void UpdateDetails(string title, string description, int categoryId)
+    {
+        if (categoryId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(categoryId));
+
+        UpdateDetails(title, description);
+        CategoryId = categoryId;
+    }
+
     /// <summary>
     /// Removes equipment through the normal removal process.
     /// Equipment currently on loan cannot be removed this way.

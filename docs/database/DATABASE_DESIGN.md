@@ -211,6 +211,8 @@ Table names will be mapped explicitly in EF Core. The project may use PascalCase
 - A category can contain multiple equipment listings.
 - A category referenced by existing equipment must not be physically deleted without an explicit data-management decision.
 
+The application inserts missing default category names during database initialization. See [Category Seeding](CATEGORY_SEEDING.md) for the defaults, lifecycle and verification queries.
+
 **Collation decision:**
 
 Case-insensitive uniqueness must be verified against the selected SQL Server collation.

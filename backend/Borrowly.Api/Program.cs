@@ -11,6 +11,7 @@ using Borrowly.Application.DependencyInjection;
 using Borrowly.Infrastructure.DependencyInjection;
 using Borrowly.Infrastructure.Options;
 using Borrowly.Infrastructure.Persistence;
+using Borrowly.Api.OpenApi;
 using Borrowly.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -34,8 +35,14 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<
+        BearerSecuritySchemeTransformer>();
 
+    options.AddOperationTransformer<
+        BearerSecurityOperationTransformer>();
+});
 // Configure CORS for frontend dev & configured origins
 var configuredOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -192,6 +199,13 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint(
+            "/openapi/v1.json",
+            "Borrowly API v1");
+    });
 }
 else
 {
