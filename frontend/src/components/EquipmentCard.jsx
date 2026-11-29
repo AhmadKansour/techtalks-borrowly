@@ -7,7 +7,7 @@ export default function EquipmentCard({ equipment }) {
   return (
     <article className="equipment-card">
       <div className="equipment-image">
-        <span>📦</span>
+        <span>ðŸ“¦</span>
       </div>
 
       <div className="equipment-card-content">
@@ -16,7 +16,7 @@ export default function EquipmentCard({ equipment }) {
         </span>
 
         <h3>{equipment.title}</h3>
-        <p>{equipment.category}</p>
+        <p>{equipment.categoryName}</p>
         <p>{equipment.description}</p>
 
         <Link

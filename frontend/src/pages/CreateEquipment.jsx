@@ -1,45 +1,68 @@
-import { useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
-import { createEquipment } from "../services/equipment";
+import { createEquipment, getCategories } from "../services/equipment";
+import { extractApiError } from "../services/api";
 
 export default function CreateEquipment() {
   const navigate = useNavigate();
+  const submittingRef = useRef(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [categories, setCategories] = useState([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  const categories = [
-    { id: 1, name: "Electronics" },
-    { id: 2, name: "Calculators" },
-    { id: 3, name: "Networking" },
-    { id: 4, name: "Computers" },
-  ];
+  useEffect(() => {
+    let active = true;
 
-  function handleSubmit(e) {
+    getCategories()
+      .then(data => {
+        if (active) setCategories(data);
+      })
+      .catch(err => {
+        if (active) setError(extractApiError(err).message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, []);
+
+  async function handleSubmit(e) {
     e.preventDefault();
+
+    if (submittingRef.current) return;
 
     if (!title.trim() || !description.trim() || !categoryId) {
       setError("Please complete all fields.");
       return;
     }
 
-    const newEquipment = {
-      equipmentId: Date.now(),
-      title: title.trim(),
-      description: description.trim(),
-      categoryId: Number(categoryId),
-      category: categories.find(
-        cat => cat.id === Number(categoryId)
-      ).name,
-      availabilityStatus: "Available",
-      images: [],
-    };
+    submittingRef.current = true;
+    setSubmitting(true);
+    setError("");
 
-    createEquipment(newEquipment);
-    navigate("/equipment");
+    try {
+      const equipment = await createEquipment({
+        title: title.trim(),
+        description: description.trim(),
+        categoryId: Number(categoryId)
+      });
+
+      navigate(`/equipment/${equipment.equipmentId}`, {
+        replace: true
+      });
+    } catch (err) {
+      setError(extractApiError(err).message);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -68,11 +91,14 @@ export default function CreateEquipment() {
               id="category"
               value={categoryId}
               onChange={e => setCategoryId(e.target.value)}
+              disabled={loading || submitting}
               required
             >
-              <option value="">Select a category</option>
+              <option value="">
+                {loading ? "Loading categories..." : "Select a category"}
+              </option>
               {categories.map(cat => (
-                <option key={cat.id} value={cat.id}>
+                <option key={cat.categoryId} value={cat.categoryId}>
                   {cat.name}
                 </option>
               ))}
@@ -89,15 +115,22 @@ export default function CreateEquipment() {
               required
             />
 
-            {error && <p className="equipment-error">{error}</p>}
+            {error && (
+              <p role="alert" className="equipment-error">{error}</p>
+            )}
 
-            <button type="submit" className="equipment-primary-button">
-              Publish Listing
+            <button
+              type="submit"
+              className="equipment-primary-button"
+              disabled={loading || submitting || categories.length === 0}
+            >
+              {submitting ? "Publishing..." : "Publish Listing"}
             </button>
 
             <button
               type="button"
               className="equipment-secondary-button"
+              disabled={submitting}
               onClick={() => navigate("/equipment")}
             >
               Cancel

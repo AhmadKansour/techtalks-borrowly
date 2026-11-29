@@ -56,7 +56,7 @@ export default function App() {
           <Route
   path="/equipment"
   element={
-    <ProtectedRoute>
+    <ProtectedRoute requireStudent>
       <EquipmentBrowse />
     </ProtectedRoute>
   }
@@ -65,7 +65,7 @@ export default function App() {
 <Route
   path="/equipment/create"
   element={
-    <ProtectedRoute>
+    <ProtectedRoute requireStudent>
       <CreateEquipment />
     </ProtectedRoute>
   }
@@ -74,7 +74,7 @@ export default function App() {
 <Route
   path="/equipment/:id"
   element={
-    <ProtectedRoute>
+    <ProtectedRoute requireStudent>
       <EquipmentDetails />
     </ProtectedRoute>
   }

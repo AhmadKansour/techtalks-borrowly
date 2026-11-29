@@ -1,16 +1,26 @@
-import { mockEquipment } from "../data/mockEquipment";
+﻿import api from "./api";
 
-export function getEquipment() {
-  return [...mockEquipment];
+export async function getEquipment(params = {}) {
+  const response = await api.get("/v1/equipment", { params });
+  return response.data;
 }
 
-export function getEquipmentById(id) {
-  return mockEquipment.find(
-    item => item.equipmentId === Number(id)
-  );
+export async function getEquipmentById(id) {
+  const response = await api.get(`/v1/equipment/${id}`);
+  return response.data;
 }
 
-export function createEquipment(equipment) {
-  mockEquipment.push(equipment);
-  return equipment;
+export async function createEquipment(equipment) {
+  const response = await api.post("/v1/equipment", equipment);
+  return response.data;
+}
+
+export async function getCategories() {
+  const response = await api.get("/v1/categories");
+  return response.data;
+}
+
+export async function getMyEquipment() {
+  const response = await api.get("/v1/equipment/mine");
+  return response.data;
 }

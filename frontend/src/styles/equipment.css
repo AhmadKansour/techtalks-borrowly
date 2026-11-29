@@ -224,3 +224,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Consistent equipment typography */
+.equipment-page {
+  font-family: Arial, sans-serif;
+  color: var(--forest);
+}
+
+.equipment-page button,
+.equipment-page input,
+.equipment-page select,
+.equipment-page textarea {
+  font-family: inherit;
+}
+
+.equipment-page button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -20,12 +20,12 @@ export default function AppNavbar() {
         </Link>
 
         <nav className="app-navbar-links" aria-label="Primary navigation">
-  <Link
+  {user?.role === "Student" && (<Link
     to="/equipment"
     className={`nav-link ${location.pathname.startsWith("/equipment") ? "active" : ""}`}
   >
     Browse Equipment
-  </Link>
+  </Link>)}
 
   {isAdmin && (
             <Link

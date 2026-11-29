@@ -1,8 +1,8 @@
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-export default function ProtectedRoute({ children, requireAdmin = false }) {
-  const { isAuthenticated, isAdmin, initializing } = useAuth();
+export default function ProtectedRoute({ children, requireAdmin = false, requireStudent = false }) {
+  const { user, isAuthenticated, isAdmin, initializing } = useAuth();
 
   if (initializing) {
     return (
@@ -18,6 +18,10 @@ export default function ProtectedRoute({ children, requireAdmin = false }) {
 
   if (requireAdmin && !isAdmin) {
     return <Navigate to="/profile" replace />;
+  }
+
+  if (requireStudent && user?.role !== "Student") {
+    return <Navigate to={isAdmin ? "/admin" : "/profile"} replace />;
   }
 
   return children;
