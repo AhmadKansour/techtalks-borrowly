@@ -53,9 +53,39 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+  path="/equipment"
+  element={
+    <ProtectedRoute requireStudent>
+      <EquipmentBrowse />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/equipment/create"
+  element={
+    <ProtectedRoute requireStudent>
+      <CreateEquipment />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/equipment/:id"
+  element={
+    <ProtectedRoute requireStudent>
+      <EquipmentDetails />
+    </ProtectedRoute>
+  }
+/>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
   );
 }
+import EquipmentBrowse from "./pages/EquipmentBrowse";
+import CreateEquipment from "./pages/CreateEquipment";
+import EquipmentDetails from "./pages/EquipmentDetails";
+import "./styles/equipment.css";
