@@ -1,212 +1,250 @@
 # Borrowly — Student Equipment Sharing Platform
 
-Borrowly is a web application that allows university students in Lebanon to lend and borrow academic equipment, including calculators, Arduino kits, textbooks, and other study materials.
+Borrowly is a web application that enables university students
+in Lebanon to lend and borrow academic equipment, including
+calculators, Arduino kits, textbooks, and other study materials.
 
-The project is being developed by a team of four as part of the **TechTalks C#/.NET Internship**.
+The project is developed by a team of four as part of the
+TechTalks C#/.NET Internship.
 
 ## Technology Stack
 
-| Component          | Technology                          |
-| ------------------ | ----------------------------------- |
-| Frontend           | React + Vite (JavaScript)           |
-| Backend            | C# / ASP.NET Core Web API (.NET 10) |
-| Database           | Microsoft SQL Server                |
-| ORM                | Entity Framework Core 10            |
-| Version Control    | Git + GitHub                        |
-| CI                 | GitHub Actions                      |
-| Containers         | Docker + Docker Compose             |
-| Project Management | Jira                                |
-| Documentation      | Notion                              |
+| Component | Technology |
+| --- | --- |
+| Frontend | React + Vite (JavaScript) |
+| Backend | C# / ASP.NET Core Web API (.NET 10) |
+| Database | Microsoft SQL Server |
+| ORM | Entity Framework Core 10 |
+| Authentication | JWT and Google OAuth 2.0 |
+| Version Control | Git + GitHub |
+| CI | GitHub Actions |
+| Containers | Docker + Docker Compose |
+| Project Management | Jira |
+| Documentation | Notion and Markdown |
 
 ## Project Structure
 
 ```text
 techtalks-borrowly/
-├── backend/
-│   ├── Borrowly.Api/
-│   ├── Borrowly.Application/
-│   ├── Borrowly.Domain/
-│   └── Borrowly.Infrastructure/
-├── frontend/
-├── tests/
-│   ├── Borrowly.Domain.Tests/
-│   └── Borrowly.Infrastructure.Tests/
-├── docker/
-│   └── migrations.Dockerfile
-├── docs/
-│   └── database/
-├── scripts/
-│   └── database/
-│       └── setup-database.bat
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── .config/
-├── .env.example
-├── docker-compose.yml
-├── Borrowly.slnx
-└── README.md
+|-- backend/
+|   |-- Borrowly.Api/
+|   |-- Borrowly.Application/
+|   |-- Borrowly.Domain/
+|   |-- Borrowly.Infrastructure/
+|-- frontend/
+|-- tests/
+|   |-- Borrowly.Domain.Tests/
+|   |-- Borrowly.Application.Tests/
+|   |-- Borrowly.Infrastructure.Tests/
+|   |-- Borrowly.Api.IntegrationTests/
+|-- docker/
+|-- docs/
+|   |-- backend/
+|   |-- database/
+|-- scripts/
+|-- .github/workflows/
+|-- .config/
+|-- .env.example
+|-- docker-compose.yml
+|-- Borrowly.slnx
+|-- README.md
 ```
+
+## Current Project Status
+
+### Implemented
+
+- Student registration and login.
+- Email verification.
+- JWT authentication and refresh token rotation.
+- Password recovery and reset.
+- Profile management.
+- Active session management.
+- Role-based authorization.
+- Administrator dashboard and user management.
+- Equipment listing creation, editing and removal API.
+- Equipment browsing, filtering, sorting and pagination API.
+- Equipment ownership validation.
+- Default equipment category seeding.
+- Swagger API documentation.
+- Automated backend and frontend testing.
+- Docker configuration and continuous integration.
+
+### In Progress
+
+- Equipment listing frontend.
+- Equipment frontend and backend integration.
+
+### Planned MVP Features
+
+- Borrowing requests.
+- Owner approval and rejection.
+- Prevention of overlapping approved bookings.
+- Handover confirmation.
+- Equipment return tracking.
+- Availability status updates.
+- Equipment image management.
+- Final integration testing and deployment preparation.
+
+Payments, delivery, in-app chat, reviews, and native mobile
+applications are outside the MVP scope.
 
 ## Prerequisites
 
-For traditional development:
+### Local Development
 
-- Git
-- Node.js 22+ and npm
-- .NET 10 SDK
-- Microsoft SQL Server (SQL Server Express is supported)
-- Visual Studio Code or Visual Studio
+- Git.
+- Node.js 22.12+ or a compatible newer LTS version.
+- npm.
+- .NET 10 SDK.
+- Microsoft SQL Server or SQL Server Express.
+- Visual Studio Code or Visual Studio.
 
-For Docker development:
+### Docker Development
 
-- Docker Desktop
-- Docker Compose
-
-Restore project-specific dependencies using `npm ci` and `dotnet restore`.
+- Docker Desktop.
+- Docker Compose.
 
 ## Getting Started
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/AhmadKansour/techtalks-borrowly.git
 cd techtalks-borrowly
 ```
 
-This repository is private. GitHub access must be granted before cloning.
+The repository is private. GitHub access must be granted
+before cloning.
 
-## Running with Docker
+### 2. Configure Environment Variables
 
-Docker Compose starts the frontend, backend, and SQL Server together. EF Core migrations are applied before the backend starts.
-
-### 1. Configure environment
-
-Copy the example environment file:
+From the repository root:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set a strong local SQL Server password for `MSSQL_SA_PASSWORD`.
+If `.env` already exists, update it instead of overwriting it.
 
-Do not commit `.env` or share its credentials.
+Configure the required values in `.env`.
 
-### 2. Build and start the application
+| Variable | Purpose |
+| --- | --- |
+| CONNECTION_STRING | Local SQL Server connection |
+| MSSQL_SA_PASSWORD | Docker SQL Server password |
+| JWT_SECRET_KEY | JWT signing secret |
+| JWT_ISSUER | JWT token issuer |
+| JWT_AUDIENCE | JWT token audience |
+| JWT_VERIFICATION_CODE_PEPPER | Optional verification code pepper |
+| VITE_API_BASE_URL | Frontend API address |
+| CORS_ALLOWED_ORIGINS | Allowed frontend origins |
+| SMTP_HOST | SMTP server |
+| SMTP_PORT | SMTP port |
+| SMTP_ENABLE_SSL | SMTP encryption setting |
+| SMTP_USERNAME | SMTP account |
+| SMTP_PASSWORD | SMTP application password |
+| SMTP_FROM_EMAIL | Sender email address |
+| SMTP_FROM_NAME | Sender display name |
+| GOOGLE_CLIENT_ID | Optional Google OAuth client ID |
 
-From the project root:
+Additional authentication security settings are documented
+in `.env.example`.
 
-```bash
-docker compose up --build -d
+Generate a secure JWT signing secret using PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 64
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$rng.Dispose()
+[Convert]::ToBase64String($bytes)
 ```
 
-Docker Compose starts:
+Copy the generated value into `JWT_SECRET_KEY` in `.env`.
 
-- SQL Server on port `1433`.
-- Database migrations before the API.
-- Backend API on port `8080`.
-- Frontend on port `5173`.
+The JWT signing secret must contain at least 32 bytes.
+Placeholder values must be replaced.
 
-Open the frontend:
+Never commit `.env`, passwords, signing keys, or other secrets.
 
-```text
-http://localhost:5173
+## Local Development Without Docker
+
+### 1. Restore Backend Dependencies
+
+From the repository root:
+
+```powershell
+dotnet tool restore
+dotnet restore Borrowly.slnx
+dotnet build Borrowly.slnx
 ```
 
-Backend:
+### 2. Configure SQL Server
 
-```text
-http://localhost:8080
-```
+The default local configuration uses:
 
-### 3. View logs
-
-```bash
-docker compose logs -f
-```
-
-View a specific service:
-
-```bash
-docker compose logs -f backend
-```
-
-### 4. Stop the application
-
-```bash
-docker compose down
-```
-
-The SQL Server data volume is preserved. To remove the database volume as well:
-
-```bash
-docker compose down -v
-```
-
-**Warning:** The `-v` option deletes the persisted Docker database data.
-
-### 5. Run database integration tests in Docker
-
-The tests use a separate temporary database and do not use the application database.
-
-```bash
-docker compose --profile test run --build --rm tests
-```
-
-The test service starts SQL Server if needed, runs the .NET test project, and exits when the tests finish.
-
-## Traditional Development (Without Docker)
-
-Docker is optional. Developers can continue running each component locally.
-
-### 1. Configure the database
-
-Borrowly uses SQL Server and Entity Framework Core 10.
-
-Default local database configuration:
-
-- Database: `BorrowlyDb`
 - Server: `.\SQLEXPRESS`
+- Database: `BorrowlyDb`
 - Authentication: Windows Authentication
 
-Make sure SQL Server Express and `sqlcmd` are installed and running.
+Ensure SQL Server is installed and running.
 
-Run the database setup script from the project root:
+Update `CONNECTION_STRING` in `.env` if your SQL Server
+configuration differs.
+
+### 3. Apply Database Migrations
+
+```powershell
+dotnet ef database update --project backend/Borrowly.Infrastructure --startup-project backend/Borrowly.Api
+```
+
+Alternatively, Windows developers can use the database
+setup script:
 
 ```powershell
 .\scripts\database\setup-database.bat
 ```
 
-The script restores .NET tools and dependencies, builds the solution, applies EF Core migrations, and verifies database availability.
+Database migrations must be applied before starting the API.
 
-For detailed instructions, see:
+EF Core migration callbacks initialize the default equipment
+categories. Category seeding is idempotent and preserves
+existing custom categories.
 
-- [Database Setup Guide](docs/database/DATABASE_SETUP.md)
-- [Database Documentation](docs/database/README.md)
+The API does not perform unconditional startup migrations.
 
-### 2. Run the backend
+See [Database Setup](docs/database/DATABASE_SETUP.md)
+and [Category Seeding](docs/database/CATEGORY_SEEDING.md).
 
-Open a terminal from the project root:
+### 4. Start the Backend
 
-```bash
-cd backend/Borrowly.Api
-dotnet restore
-dotnet run
+From the repository root:
+
+```powershell
+dotnet run --project backend/Borrowly.Api --launch-profile http
 ```
 
-Use the local address displayed in the terminal.
+The default local API address is:
 
-### 3. Run the frontend
+http://localhost:5195
 
-Open another terminal:
+Development API documentation:
 
-```bash
+- Swagger UI: http://localhost:5195/swagger
+- OpenAPI JSON: http://localhost:5195/openapi/v1.json
+
+### 5. Start the Frontend
+
+Open a separate terminal:
+
+```powershell
 cd frontend
 npm ci
 npm run dev
 ```
 
-If PowerShell blocks npm commands on Windows:
+If PowerShell blocks npm commands:
 
 ```powershell
 npm.cmd ci
@@ -215,163 +253,261 @@ npm.cmd run dev
 
 Open:
 
-```text
 http://localhost:5173
+
+The default Vite development proxy forwards API requests
+to the local backend on port 5195.
+
+If using a custom backend address, configure the frontend
+environment and Vite proxy accordingly.
+
+## Authentication and Email Configuration
+
+Borrowly supports:
+
+- Student registration and email verification.
+- Email and password authentication.
+- JWT access and refresh tokens.
+- Password recovery.
+- Profile and session management.
+- Administrator and Student authorization.
+- Google OAuth authentication.
+
+### Gmail SMTP
+
+For Gmail-based email verification and password recovery:
+
+1. Enable two-step verification on the Gmail account.
+2. Generate a Google App Password.
+3. Configure the following values in `.env`:
+
+```text
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_ENABLE_SSL=true
+SMTP_USERNAME=YOUR_EMAIL
+SMTP_PASSWORD=YOUR_APP_PASSWORD
+SMTP_FROM_EMAIL=YOUR_EMAIL
+SMTP_FROM_NAME=Borrowly
 ```
 
-## Authentication & Test Accounts
+Use an application password, not your primary Gmail password.
 
-Borrowly provides JWT authentication, Google Sign-In/Sign-Up, email verification, password recovery via Google SMTP, self-service profile & active session management, and an Admin Dashboard.
+Keep all credentials private.
 
-### Default Seeded Test Accounts
+### Google OAuth
 
-When the backend starts against SQL Server (`BorrowlyDb`), [DatabaseSeeder.cs](backend/Borrowly.Infrastructure/Persistence/DatabaseSeeder.cs) automatically creates two verified test accounts if they do not already exist:
+Google OAuth requires a valid Web Application Client ID
+from Google Cloud Console.
 
-| Role | Email | Password | Dashboard Route |
-| --- | --- | --- | --- |
-| **Admin** | `admin@gmail.com` | `Admin@12345` | `/admin` (User Management Dashboard) |
-| **Student** | `student@gmail.com` | `Student@12345` | `/profile` (Student Profile & Sessions) |
+Configure `GOOGLE_CLIENT_ID` and the required authorized
+origins before using Google authentication.
 
-> **Note:** Strong test passwords (`Admin@12345`, `Student@12345`) are used to satisfy Borrowly's password complexity policy (minimum 8 characters with uppercase, lowercase, and numeric characters).
+Google OAuth is optional for local email/password
+development.
 
-### Environment Setup for Auth, Google SMTP & Google Sign-In
+Live Google OAuth verification is currently deferred
+pending credential configuration.
 
-1. Copy `.env.example` to `.env` at the repository root.
-2. Set `JWT_SECRET_KEY` (at least 32 random characters).
-3. Configure Google SMTP (`SMTP_USERNAME`, `SMTP_PASSWORD` as a Google App Password, `SMTP_FROM_EMAIL`) for email verification and password reset codes.
-4. Set `GOOGLE_CLIENT_ID` (from Google Cloud Console -> OAuth 2.0 Web Client ID) to enable the **Continue with Google** button on Login and Registration.
+## Optional Development Test Accounts
 
-For full architecture, API endpoints, and security documentation, see [docs/backend/AUTHENTICATION.md](docs/backend/AUTHENTICATION.md).
-## Database Setup
+Demo accounts are disabled by default.
 
-Configure `VITE_API_BASE_URL` for the local backend address when API integration is used.
-
-## Automated Testing
-
-Borrowly includes:
-
-- Domain unit tests.
-- Infrastructure integration tests using SQL Server.
-- Database migration tests.
-- Entity persistence, relationship, and constraint tests.
-
-Infrastructure tests require a SQL Server connection to the `master` database. The test fixture creates and deletes its own temporary database.
-
-Example for local SQL Server Express:
+To explicitly enable demo account seeding in a local
+Development environment:
 
 ```powershell
-$env:BORROWLY_TEST_BASE_CONNECTION_STRING = "Server=.\SQLEXPRESS;Database=master;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;"
+$env:Database__SeedTestUsers = "true"
 
-dotnet test Borrowly.slnx --configuration Release
+dotnet run --project backend/Borrowly.Api --launch-profile http
 ```
 
-Do not point the test connection string at the development database.
+The following accounts are intended only for disposable
+local development databases.
 
-## Continuous Integration
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | admin@gmail.com | Admin@12345 |
+| Student | student@gmail.com | Student@12345 |
 
-GitHub Actions runs automatically on:
+Demo account seeding requires both the Development
+environment and explicit configuration.
 
-- Pushes to `main` and `feature/**` branches.
-- Pull requests targeting `main`.
+To disable demo account seeding:
 
-The CI workflow performs:
+```powershell
+$env:Database__SeedTestUsers = "false"
+```
 
-1. Frontend dependency installation, ESLint, and production build.
-2. .NET dependency restoration and solution build.
-3. Domain and Infrastructure automated tests using a temporary SQL Server 2022 service.
+Restart the backend after changing the setting.
 
-Workflow file:
+Disabling seeding does not delete previously created accounts.
 
-`.github/workflows/ci.yml`
+Never use these demo credentials in production or on
+publicly accessible environments.
 
-Changes must pass the CI checks before they are considered ready for merging.
-
-Automated deployment is not configured yet.
 ## Running with Docker
 
-Borrowly can also be run using Docker Compose. This option starts the frontend, backend, and SQL Server database together.
+Docker Compose provides the frontend, backend, SQL Server,
+and database migration services.
 
-### Prerequisites
+### 1. Configure Environment
 
-- Docker Desktop installed and running.
-- Docker Compose available.
+Create `.env` from `.env.example` if it does not exist.
 
-### Setup
+Set a strong `MSSQL_SA_PASSWORD`, a secure JWT signing secret,
+and valid SMTP credentials when email functionality is needed.
 
-1. Clone the repository:
+Docker Compose uses its container-specific database
+configuration.
 
-   ```bash
-   git clone https://github.com/AhmadKansour/techtalks-borrowly.git
-   cd techtalks-borrowly
-   ```
+### 2. Start Services
 
-2. Create your environment file:
+```bash
+docker compose up --build -d
+```
 
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Open `.env` and set a strong SQL Server password for `MSSQL_SA_PASSWORD`.
-
-4. Start the application:
-
-   ```bash
-   docker compose up --build
-   ```
+The migration service applies database migrations before
+the backend starts.
 
 ### Application URLs
 
-| Service               | URL                                       |
-| --------------------- | ----------------------------------------- |
-| Frontend              | http://localhost:5173                     |
-| Backend API           | http://localhost:8080                     |
-| Database Health Check | http://localhost:8080/api/database-health |
+| Service | Address |
+| --- | --- |
+| Frontend | http://localhost:5173 |
+| Backend | http://localhost:8080 |
+| SQL Server | localhost:1433 |
+| Database health | http://localhost:8080/api/database-health |
 
-### Useful Docker Commands
-
-Stop the containers:
-
-```bash
-docker compose down
-```
-
-Start the containers again:
-
-```bash
-docker compose up -d
-```
-
-View running containers:
+### Useful Commands
 
 ```bash
 docker compose ps
-```
-
-View application logs:
-
-```bash
 docker compose logs -f
+docker compose logs -f backend
+docker compose down
 ```
-~
-Stop containers and remove the database volume:
+
+To intentionally delete the persisted database volume:
 
 ```bash
 docker compose down -v
 ```
 
-**Warning:** The `-v` option deletes the persistent SQL Server data volume. Use it only when you intentionally want to remove the Docker database data.
+Warning: This permanently removes the Docker database data.
+
+Demo account seeding is disabled by default in Docker.
+
+## Equipment API
+
+Equipment endpoints require Student authentication.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | /api/v1/categories | List equipment categories |
+| GET | /api/v1/equipment | Browse equipment |
+| POST | /api/v1/equipment | Create equipment |
+| GET | /api/v1/equipment/mine | List owned equipment |
+| GET | /api/v1/equipment/{id} | Get equipment details |
+| PUT | /api/v1/equipment/{id} | Update equipment |
+| DELETE | /api/v1/equipment/{id} | Remove equipment |
+
+Equipment browsing supports search, category filtering,
+availability filtering, sorting and pagination.
+
+Equipment updates and removals enforce ownership and
+active borrowing restrictions.
+
+The frontend should include the latest RowVersion when
+updating equipment to support concurrency protection.
+
+Equipment image management and borrowing workflows
+are not yet implemented.
+
+## Automated Testing
+
+The backend includes:
+
+- Domain unit tests.
+- Application unit tests.
+- SQL Server infrastructure integration tests.
+- API integration tests.
+- Authentication and authorization tests.
+- Equipment listing tests.
+- Database migration and persistence tests.
+
+### Backend Tests
+
+Configure a connection to the SQL Server master database:
+
+```powershell
+$env:BORROWLY_TEST_BASE_CONNECTION_STRING = "Server=.\SQLEXPRESS;Database=master;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;"
+
+dotnet test Borrowly.slnx --logger "console;verbosity=minimal"
+```
+
+The test fixtures create and remove temporary databases.
+
+Never point the test connection string at the development
+or production application database.
+
+### Frontend Checks
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run build
+```
+
+### Docker Database Tests
+
+```bash
+docker compose --profile test run --build --rm tests
+```
+
+### Sprint 2 Validation
+
+Validation performed on November 29, 2026:
+
+- Backend tests: 254 passed, 0 failed, 0 skipped.
+- Backend build: successful, with two non-blocking
+  xUnit analyzer warnings.
+- GitHub CI: six successful checks.
+- Local authentication integration: passed.
+- Live Google OAuth: deferred.
+- Equipment frontend integration: pending.
+
+These results represent the Sprint 2 validation checkpoint,
+not a guarantee of future build results.
+
+## Continuous Integration
+
+GitHub Actions validates:
+
+- Frontend dependency installation.
+- Frontend lint and production build.
+- Backend dependency restoration and solution build.
+- Backend automated tests.
+- Docker Compose configuration and image builds.
+
+All required CI checks must pass before merging
+pull requests into main.
+
+Automated production deployment is not configured.
 
 ## GitHub Collaboration Workflow
 
 Each team member should:
 
-1. Pull the latest changes from `main`.
-2. Create a separate branch for the assigned Jira task.
-3. Develop and test changes locally.
-4. Commit changes with a meaningful message.
+1. Synchronize their local main branch.
+2. Create a branch for the assigned Jira task.
+3. Implement and test changes locally.
+4. Commit changes with meaningful messages.
 5. Push the branch to GitHub.
-6. Create a pull request for review.
-7. Merge into `main` after approval and successful CI checks.
+6. Create a pull request.
+7. Request a review.
+8. Merge after approval and successful CI checks.
 
 Example:
 
@@ -381,49 +517,31 @@ git pull origin main
 git switch -c feature/equipment-listings
 ```
 
-Do not commit directly to `main` for feature development.
+Do not commit directly to main for feature development.
 
-Do not commit `node_modules`, `bin`, `obj`, passwords, or private environment configuration.
+Never commit node_modules, bin, obj, environment secrets,
+or private credentials.
 
-## Planned MVP Features
+## Project Documentation
 
-- Student registration and login
-- Equipment listing and management
-- Browse available equipment
-- Borrowing requests
-- Owner approval and rejection
-- Prevention of overlapping approved bookings
-- Handover confirmation
-- Equipment return tracking
-- Availability status updates
+- [Documentation Index](docs/README.md)
+- [Backend Architecture](docs/backend/ARCHITECTURE.md)
+- [Authentication](docs/backend/AUTHENTICATION.md)
+- [Equipment Listings](docs/backend/EQUIPMENT_LISTINGS.md)
+- [Equipment API Reference](docs/backend/EQUIPMENT_API_REFERENCE.md)
+- [Equipment Testing](docs/backend/EQUIPMENT_TESTING.md)
+- [Database Documentation](docs/database/README.md)
+- [Database Setup](docs/database/DATABASE_SETUP.md)
+- [Database Design](docs/database/DATABASE_DESIGN.md)
+- [Category Seeding](docs/database/CATEGORY_SEEDING.md)
 
-Payments, delivery, in-app chat, reviews, and native mobile applications are outside the MVP scope.
+## Project Management
 
-## Current Project Status
+The team uses Jira for sprint planning, task assignments,
+and progress tracking.
 
+Notion is used for project requirements, technical design,
+meeting notes, and sprint reports.
 
-**Completed infrastructure:**
-
-- React frontend and ASP.NET Core Web API project setup.
-- .NET solution and dependency configuration.
-- SQL Server database infrastructure configured.
-- Entity Framework Core SQL Server integration.
-- Database entities and configurations.
-- Initial EF Core migration.
-- Administrator return-finalization migration created.
-- Database setup automation for Windows.
-- Domain and Infrastructure test projects.
-- Docker configuration for application services and database migrations.
-- GitHub Actions CI workflow.
-
-**Ongoing:**
-
-- Application feature implementation.
-- Frontend and backend integration.
-- Database migration and runtime verification.
-- Team environment verification.
-
-- Development sprint planning and implementation
-
-- Development sprint planning and implementation.
- fc1cc2fcb5aca4522ed5dc22f1d9913da98f38c3
+GitHub is used for source control, code reviews, and
+continuous integration.
