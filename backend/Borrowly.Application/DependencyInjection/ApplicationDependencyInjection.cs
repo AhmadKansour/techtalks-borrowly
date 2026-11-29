@@ -13,6 +13,8 @@ public static class ApplicationDependencyInjection
         services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
+        services.AddScoped<IEquipmentService, EquipmentService>();
+        services.AddScoped<ICategoryService, CategoryService>();
 
         return services;
     }

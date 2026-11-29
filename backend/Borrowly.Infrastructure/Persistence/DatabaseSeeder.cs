@@ -8,10 +8,37 @@ using Microsoft.Extensions.Logging;
 namespace Borrowly.Infrastructure.Persistence;
 
 /// <summary>
-/// Seeds default verified test accounts (Admin and Student) idempotently when the database is empty of those users.
+/// Seeds default equipment categories and optional development accounts.
 /// </summary>
 public static class DatabaseSeeder
 {
+    private static readonly string[] DefaultCategories =
+    [
+        "Electronics", "Books", "Engineering Tools", "Laboratory Equipment",
+        "Sports Equipment", "Calculators", "Computer Accessories",
+        "Photography Equipment", "Drawing Tools", "Other"
+    ];
+
+    public static void SeedCategories(BorrowlyDbContext dbContext)
+    {
+        var names = dbContext.Categories.Select(category => category.Name).ToList();
+        dbContext.Categories.AddRange(GetMissingCategories(names));
+        dbContext.SaveChanges();
+    }
+
+    public static async Task SeedCategoriesAsync(BorrowlyDbContext dbContext, CancellationToken ct = default)
+    {
+        var names = await dbContext.Categories.Select(category => category.Name).ToListAsync(ct);
+        await dbContext.Categories.AddRangeAsync(GetMissingCategories(names), ct);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private static IEnumerable<Category> GetMissingCategories(IEnumerable<string> existingNames)
+    {
+        var names = existingNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return DefaultCategories.Where(name => !names.Contains(name)).Select(name => new Category(name));
+    }
+
     public static async Task SeedTestUsersAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         using var scope = serviceProvider.CreateScope();

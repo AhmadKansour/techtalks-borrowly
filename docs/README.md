@@ -12,6 +12,10 @@ Welcome to the engineering documentation for **Borrowly** — a university stude
 | **[Technical Design (TDD)](TDD.md)** | All Engineers | System architecture, Clean Architecture rationale, technology trade-offs, domain flows, CI/CD, and Docker topology |
 | **[Backend Architecture](backend/ARCHITECTURE.md)** | Backend Engineers | Layer responsibilities, SOLID/OOD patterns, middleware pipeline, `.env` loading, rate limiting, and seeding |
 | **[Authentication & Security Reference](backend/AUTHENTICATION.md)** | Backend, Frontend, Security | JWT + Refresh Token rotation, `SecurityStamp` enforcement, Google OAuth 2.0, 3-step Password Reset, and full REST API contract |
+| **[Equipment Listings](backend/EQUIPMENT_LISTINGS.md)** | Backend Engineers | Listing lifecycle, authorization, persistence and concurrency |
+| **[Equipment API Reference](backend/EQUIPMENT_API_REFERENCE.md)** | Frontend, Backend | Routes, request and response contracts, and error codes |
+| **[Equipment API Testing](backend/EQUIPMENT_TESTING.md)** | QA, Backend | Swagger workflow, test cases and observed integration results |
+| **[Category Seeding](database/CATEGORY_SEEDING.md)** | Backend, DBAs | Default catalog initialization and SQL Server verification |
 | **[Frontend Architecture](frontend/ARCHITECTURE.md)** | Frontend Engineers | React 19 routing, `AuthContext`, single-flight Axios token refresh, RBAC guards, theme tokens, and Vitest suite |
 | **[Database Documentation](database/README.md)** | Backend, DBAs | Schema design, ER model, SQL Server setup scripts, database testing, and ADRs (`ADR-001`–`ADR-006`) |
 | **[Testing & Security Audit Report](report_test_backend.md)** | QA, Security, Reviewers | Complete 253-test execution report, 30 security attack tests, 20 threat reviews, bug fixes, and Cobertura coverage |
