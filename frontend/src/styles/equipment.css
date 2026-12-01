@@ -289,3 +289,102 @@
   font-size: 14px;
   margin: 0;
 }
+
+/* Borrowing request empty states */
+.borrowing-empty-state {
+  padding: 40px 24px;
+  text-align: center;
+  background: white;
+  border: 1px solid #e2e8e0;
+  border-radius: 16px;
+}
+
+.borrowing-empty-state h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+
+.borrowing-empty-state p {
+  color: #64748b;
+  margin-bottom: 20px;
+}
+
+/* Borrowing request cards */
+.borrowing-request-list {
+  display: grid;
+  gap: 20px;
+}
+
+.borrowing-request-card {
+  background: white;
+  border: 1px solid #e2e8e0;
+  border-radius: 16px;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+
+.borrowing-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.borrowing-card-header h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.borrowing-status {
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.borrowing-card-details {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8e0;
+}
+
+.borrowing-card-details div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.borrowing-card-details dt {
+  color: #64748b;
+}
+
+.borrowing-card-details dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.borrowing-card-link {
+  display: inline-block;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .borrowing-request-card {
+    padding: 16px;
+  }
+
+  .borrowing-card-details div {
+    flex-direction: column;
+  }
+
+  .borrowing-card-link {
+    display: block;
+    text-align: center;
+  }
+}

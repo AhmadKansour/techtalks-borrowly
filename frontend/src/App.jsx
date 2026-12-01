@@ -4,6 +4,7 @@ import "./styles/appPages.css";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import AdminDashboard from "./pages/AdminDashboard";
+import OutgoingRequests from "./pages/OutgoingRequests";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
@@ -79,6 +80,14 @@ export default function App() {
     </ProtectedRoute>
   }
 />
+          <Route
+            path="/borrowing/outgoing"
+            element={
+              <ProtectedRoute requireStudent>
+                <OutgoingRequests />
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
