@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import BorrowingStatus from "./BorrowingStatus";
 
 function formatDuration(days) {
   if (days == null) return "Not specified";
@@ -24,9 +25,7 @@ export default function BorrowingRequestCard({ request }) {
       <div className="borrowing-card-header">
         <h2>{request.equipmentTitle}</h2>
 
-        <span className="borrowing-status">
-          {request.status || "Unknown"}
-        </span>
+        <BorrowingStatus status={request.status} />
       </div>
 
       <dl className="borrowing-card-details">

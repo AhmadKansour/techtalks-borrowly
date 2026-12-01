@@ -388,3 +388,35 @@
     text-align: center;
   }
 }
+
+/* Borrowing request status indicators */
+.borrowing-status.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.borrowing-status.approved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.borrowing-status.rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.borrowing-status.cancelled,
+.borrowing-status.unknown {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.borrowing-status.handed-over {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.borrowing-status.returned {
+  background: #ccfbf1;
+  color: #115e59;
+}
