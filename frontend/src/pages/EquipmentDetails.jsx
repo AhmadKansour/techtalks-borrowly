@@ -1,7 +1,8 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { Link, useParams } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
+import BorrowingRequestForm from "../components/BorrowingRequestForm";
 import { getEquipmentById } from "../services/equipment";
 import { extractApiError } from "../services/api";
 
@@ -94,17 +95,22 @@ export default function EquipmentDetails() {
             </p>
             {canRequest && (
               <>
-                <button
-                  type="button"
-                  className="equipment-primary-button"
-                  aria-expanded={requestFormOpen}
-                  onClick={() => setRequestFormOpen(open => !open)}
-                >
-                  {requestFormOpen ? "Cancel" : "Request Equipment"}
-                </button>
+                {!requestFormOpen && (
+                  <button
+                    type="button"
+                    className="equipment-primary-button"
+                    onClick={() => setRequestFormOpen(true)}
+                  >
+                    Request Equipment
+                  </button>
+                )}
 
                 {requestFormOpen && (
-                  <p>Borrowing request form coming next.</p>
+                  <BorrowingRequestForm
+                    key={`${user.userId}:${equipment.equipmentId}`}
+                    equipmentTitle={equipment.title}
+                    onCancel={() => setRequestFormOpen(false)}
+                  />
                 )}
               </>
             )}
