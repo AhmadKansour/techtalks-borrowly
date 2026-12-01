@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
 import EquipmentCard from "../components/EquipmentCard";
@@ -172,7 +172,7 @@ export default function EquipmentBrowse() {
           <p role="alert" className="equipment-error">{error}</p>
         ) : (
           <>
-            <p>{pagination?.totalCount ?? equipment.length} equipment listings found</p>
+            <p>{pagination?.totalCount ?? equipment.length} equipment {(pagination?.totalCount ?? equipment.length) === 1 ? "listing" : "listings"} found</p>
 
             <div className="equipment-grid">
               {equipment.map(item => (
@@ -185,8 +185,8 @@ export default function EquipmentBrowse() {
 
             {equipment.length === 0 && <p>No equipment found.</p>}
 
-            {!mine && pagination && (
-              <div className="equipment-filters">
+            {!mine && pagination && pagination.totalPages > 1 && (
+              <div className="equipment-pagination">
                 <button
                   className="equipment-secondary-button"
                   disabled={!pagination.hasPreviousPage}

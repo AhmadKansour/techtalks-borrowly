@@ -70,7 +70,7 @@
 
 .equipment-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 24px;
   margin-top: 20px;
 }
@@ -241,4 +241,20 @@
 .equipment-page button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+
+/* Equipment pagination */
+.equipment-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.equipment-pagination span {
+  font-size: 14px;
+  font-weight: 600;
 }
