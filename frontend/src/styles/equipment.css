@@ -277,3 +277,15 @@
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Borrowing duration validation */
+.borrowing-request-form input[aria-invalid="true"] {
+  border-color: #dc2626;
+  background: #fffafa;
+}
+
+.borrowing-validation-error {
+  color: #dc2626;
+  font-size: 14px;
+  margin: 0;
+}
