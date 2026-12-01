@@ -8,6 +8,11 @@ import { extractApiError } from "../services/api";
 
 export default function EquipmentDetails() {
   const { id } = useParams();
+
+  return <EquipmentDetailsContent key={id} id={id} />;
+}
+
+function EquipmentDetailsContent({ id }) {
   const { user } = useAuth();
   const [requestFormOpen, setRequestFormOpen] = useState(false);
 

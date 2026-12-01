@@ -420,3 +420,50 @@
   background: #ccfbf1;
   color: #115e59;
 }
+
+/* BOR-118 responsive improvements */
+.equipment-detail-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.equipment-detail-info,
+.borrowing-request-form,
+.borrowing-request-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .equipment-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .equipment-detail-info {
+    padding: 0;
+  }
+
+  .borrowing-request-form {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .equipment-page h1 {
+    font-size: 26px;
+  }
+
+  .equipment-header > .equipment-primary-button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .borrowing-empty-state {
+    padding: 24px 16px;
+  }
+
+  .borrowing-request-form button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}

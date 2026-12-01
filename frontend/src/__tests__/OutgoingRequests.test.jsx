@@ -164,6 +164,35 @@ describe("Outgoing Borrowing Requests", () => {
       .toBeInTheDocument();
   });
 
+  it.each([
+    ["Cancelled", "Cancelled", null],
+    ["HandedOver", "Handed Over", 7],
+    ["Returned", "Returned", 7]
+  ])("renders a %s request card", (status, label, approvedDays) => {
+    renderPage({
+      connected: true,
+      requests: [{
+        ...requests[0],
+        status,
+        approvedDurationDays: approvedDays
+      }]
+    });
+
+    const card = screen.getByRole("article");
+
+    expect(within(card).getByText(label))
+      .toBeInTheDocument();
+
+    const expectedDuration = approvedDays === null
+      ? "Not approved yet"
+      : `${approvedDays} days`;
+
+    const approvedLabel = within(card).getByText("Approved duration");
+
+    expect(approvedLabel.parentElement)
+      .toHaveTextContent(expectedDuration);
+  });
+
   it("formats the request submission date", () => {
     renderPage({
       connected: true,
