@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 import { Link, useParams } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
 import { getEquipmentById } from "../services/equipment";
@@ -6,6 +7,8 @@ import { extractApiError } from "../services/api";
 
 export default function EquipmentDetails() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const [requestFormOpen, setRequestFormOpen] = useState(false);
 
   const [result, setResult] = useState(null);
 
@@ -47,6 +50,14 @@ export default function EquipmentDetails() {
   }
 
   const isAvailable = equipment.availabilityStatus === "Available";
+  const isOwner = user?.userId === equipment.ownerId;
+
+  const canRequest =
+    user?.role === "Student" &&
+    user?.userId != null &&
+    equipment.ownerId != null &&
+    !isOwner &&
+    isAvailable;
 
   return (
     <>
@@ -81,6 +92,26 @@ export default function EquipmentDetails() {
                 ? "This equipment is currently available for borrowing."
                 : "This equipment is currently on loan."}
             </p>
+            {canRequest && (
+              <>
+                <button
+                  type="button"
+                  className="equipment-primary-button"
+                  aria-expanded={requestFormOpen}
+                  onClick={() => setRequestFormOpen(open => !open)}
+                >
+                  {requestFormOpen ? "Cancel" : "Request Equipment"}
+                </button>
+
+                {requestFormOpen && (
+                  <p>Borrowing request form coming next.</p>
+                )}
+              </>
+            )}
+
+            {isOwner && (
+              <p>You are the owner of this equipment.</p>
+            )}
           </div>
         </div>
       </main>
