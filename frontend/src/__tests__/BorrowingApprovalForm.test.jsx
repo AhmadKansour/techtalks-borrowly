@@ -95,6 +95,12 @@ describe("Borrowing Approval Form", () => {
   it("keeps approval submission disabled before API integration", () => {
     renderForm();
 
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Review Approval"
+      })
+    );
+
     expect(
       screen.getByRole("button", {
         name: "Confirm Approval"

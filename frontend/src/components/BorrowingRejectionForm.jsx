@@ -1,7 +1,22 @@
+import { useState } from "react";
+import BorrowingDecisionConfirmation from "./BorrowingDecisionConfirmation";
+
 export default function BorrowingRejectionForm({
   equipmentTitle,
   onCancel
 }) {
+  const [reviewing, setReviewing] = useState(false);
+
+  if (reviewing) {
+    return (
+      <BorrowingDecisionConfirmation
+        decision="reject"
+        equipmentTitle={equipmentTitle}
+        onBack={() => setReviewing(false)}
+      />
+    );
+  }
+
   return (
     <section className="borrowing-request-form">
       <h3>Reject borrowing request</h3>
@@ -14,14 +29,10 @@ export default function BorrowingRejectionForm({
         <button
           type="button"
           className="borrowing-danger-button"
-          disabled
+          onClick={() => setReviewing(true)}
         >
-          Confirm Rejection
+          Review Rejection
         </button>
-
-        <p role="status">
-          Rejection submission is not yet available.
-        </p>
 
         <button
           type="button"

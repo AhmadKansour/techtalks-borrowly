@@ -77,6 +77,7 @@ export default function BorrowingRequestCard({
         decision === "approve" ? (
           <BorrowingApprovalForm
             key={request.requestId}
+            equipmentTitle={request.equipmentTitle}
             requestedDurationDays={request.requestedDurationDays}
             onCancel={() => setDecision(null)}
           />

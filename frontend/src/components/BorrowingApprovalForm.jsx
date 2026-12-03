@@ -1,10 +1,12 @@
 import { useId, useState } from "react";
+import BorrowingDecisionConfirmation from "./BorrowingDecisionConfirmation";
 import {
   MAX_DURATION,
   validateDuration
 } from "../utils/borrowingValidation";
 
 export default function BorrowingApprovalForm({
+  equipmentTitle,
   requestedDurationDays,
   onCancel
 }) {
@@ -16,9 +18,30 @@ export default function BorrowingApprovalForm({
   );
 
   const [touched, setTouched] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
   const validationError = validateDuration(duration);
   const showError = touched && Boolean(validationError);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    setTouched(true);
+
+    if (validationError) return;
+
+    setReviewing(true);
+  }
+
+  if (reviewing) {
+    return (
+      <BorrowingDecisionConfirmation
+        decision="approve"
+        equipmentTitle={equipmentTitle}
+        approvedDurationDays={Number(duration)}
+        onBack={() => setReviewing(false)}
+      />
+    );
+  }
 
   return (
     <section className="borrowing-request-form">
@@ -26,7 +49,7 @@ export default function BorrowingApprovalForm({
 
       <form
         className="equipment-form"
-        onSubmit={event => event.preventDefault()}
+        onSubmit={handleSubmit}
       >
         <label htmlFor={inputId}>
           Approved duration (days)
@@ -69,14 +92,10 @@ export default function BorrowingApprovalForm({
         <button
           type="submit"
           className="equipment-primary-button"
-          disabled
+          disabled={Boolean(validationError)}
         >
-          Confirm Approval
+          Review Approval
         </button>
-
-        <p role="status">
-          Approval submission is not yet available.
-        </p>
 
         <button
           type="button"

@@ -39,6 +39,12 @@ describe("Borrowing Rejection Form", () => {
   it("keeps rejection submission disabled", () => {
     renderForm();
 
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Review Rejection"
+      })
+    );
+
     expect(
       screen.getByRole("button", {
         name: "Confirm Rejection"
@@ -48,6 +54,12 @@ describe("Borrowing Rejection Form", () => {
 
   it("displays the submission availability message", () => {
     renderForm();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Review Rejection"
+      })
+    );
 
     expect(screen.getByRole("status"))
       .toHaveTextContent(

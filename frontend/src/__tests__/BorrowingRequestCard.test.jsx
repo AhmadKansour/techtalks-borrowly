@@ -347,3 +347,182 @@ describe("Borrowing Rejection Eligibility", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("Borrowing Decision Workflow", () => {
+  it("opens approval confirmation with the selected duration", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    );
+
+    fireEvent.change(
+      screen.getByRole("spinbutton"),
+      { target: { value: "10" } }
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Review Approval"
+      })
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Confirm approval"
+      })
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("10 days"))
+      .toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Confirm Approval"
+      })
+    ).toBeDisabled();
+  });
+
+  it("preserves the selected duration when going back", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    );
+
+    fireEvent.change(
+      screen.getByRole("spinbutton"),
+      { target: { value: "10" } }
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Review Approval"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Go Back"
+      })
+    );
+
+    expect(screen.getByRole("spinbutton"))
+      .toHaveValue(10);
+  });
+
+  it.each(["", "0", "-5", "1.5", "2147483648"])(
+    "prevents reviewing invalid duration %s",
+    duration => {
+      renderCard({ direction: "incoming" });
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Approve Request"
+        })
+      );
+
+      fireEvent.change(
+        screen.getByRole("spinbutton"),
+        { target: { value: duration } }
+      );
+
+      expect(
+        screen.getByRole("button", {
+          name: "Review Approval"
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.queryByRole("heading", {
+          name: "Confirm approval"
+        })
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it("opens rejection confirmation", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Review Rejection"
+      })
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Confirm rejection"
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Confirm Rejection"
+      })
+    ).toBeDisabled();
+  });
+
+  it("returns to the rejection interface when going back", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Review Rejection"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Go Back"
+      })
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Reject borrowing request"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it.each(["Approval", "Rejection"])(
+    "preserves pending status during %s confirmation",
+    action => {
+      renderCard({ direction: "incoming" });
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: action === "Approval"
+            ? "Approve Request"
+            : "Reject Request"
+        })
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: `Review ${action}`
+        })
+      );
+
+      expect(
+        screen.getByText("Pending", { exact: true })
+      ).toBeInTheDocument();
+    }
+  );
+});
