@@ -467,3 +467,21 @@
     box-sizing: border-box;
   }
 }
+
+/* BOR-122 approval interface */
+.borrowing-request-form h3 {
+  margin-top: 0;
+  font-size: 18px;
+}
+
+.borrowing-request-card > button.equipment-primary-button {
+  display: block;
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .borrowing-request-card > button.equipment-primary-button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}

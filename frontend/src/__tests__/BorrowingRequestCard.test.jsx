@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import BorrowingRequestCard from "../components/BorrowingRequestCard";
 
@@ -72,5 +72,121 @@ describe("Borrowing Request Card", () => {
 
     expect(label.parentElement)
       .toHaveTextContent("Not available");
+  });
+});
+
+describe("Borrowing Approval Eligibility", () => {
+  it("shows approval for pending incoming requests", () => {
+    renderCard({ direction: "incoming" });
+
+    expect(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("hides approval for outgoing requests", () => {
+    renderCard({ direction: "outgoing" });
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Approve Request"
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "Approved",
+    "Rejected",
+    "Cancelled",
+    "HandedOver",
+    "Returned",
+    "Unknown"
+  ])("hides approval for %s requests", status => {
+    renderCard({
+      direction: "incoming",
+      request: {
+        ...request,
+        status
+      }
+    });
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Approve Request"
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens the approval form with the requested duration", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    );
+
+    expect(
+      screen.getByLabelText(/approved duration/i)
+    ).toHaveValue(7);
+  });
+
+  it("closes the approval form when cancelled", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Cancel"
+      })
+    );
+
+    expect(
+      screen.queryByLabelText(/approved duration/i)
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("resets the duration when reopening the approval form", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    );
+
+    fireEvent.change(
+      screen.getByLabelText(/approved duration/i),
+      { target: { value: "10" } }
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Cancel"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    );
+
+    expect(
+      screen.getByLabelText(/approved duration/i)
+    ).toHaveValue(7);
   });
 });

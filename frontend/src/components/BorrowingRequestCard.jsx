@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import BorrowingStatus from "./BorrowingStatus";
+import BorrowingApprovalForm from "./BorrowingApprovalForm";
 
 function formatDuration(days) {
   if (days == null) return "Not specified";
@@ -24,6 +26,8 @@ export default function BorrowingRequestCard({
   direction = "outgoing"
 }) {
   const isIncoming = direction === "incoming";
+  const canDecide = isIncoming && request.status === "Pending";
+  const [approvalOpen, setApprovalOpen] = useState(false);
   return (
     <article className="borrowing-request-card">
       <div className="borrowing-card-header">
@@ -67,6 +71,24 @@ export default function BorrowingRequestCard({
       >
         View Equipment
       </Link>
+
+      {canDecide && (
+        approvalOpen ? (
+          <BorrowingApprovalForm
+            key={request.requestId}
+            requestedDurationDays={request.requestedDurationDays}
+            onCancel={() => setApprovalOpen(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            className="equipment-primary-button"
+            onClick={() => setApprovalOpen(true)}
+          >
+            Approve Request
+          </button>
+        )
+      )}
     </article>
   );
 }
