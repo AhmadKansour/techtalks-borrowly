@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import BorrowingStatus from "./BorrowingStatus";
 import BorrowingApprovalForm from "./BorrowingApprovalForm";
+import BorrowingRejectionForm from "./BorrowingRejectionForm";
 
 function formatDuration(days) {
   if (days == null) return "Not specified";
@@ -27,7 +28,7 @@ export default function BorrowingRequestCard({
 }) {
   const isIncoming = direction === "incoming";
   const canDecide = isIncoming && request.status === "Pending";
-  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [decision, setDecision] = useState(null);
   return (
     <article className="borrowing-request-card">
       <div className="borrowing-card-header">
@@ -73,20 +74,35 @@ export default function BorrowingRequestCard({
       </Link>
 
       {canDecide && (
-        approvalOpen ? (
+        decision === "approve" ? (
           <BorrowingApprovalForm
             key={request.requestId}
             requestedDurationDays={request.requestedDurationDays}
-            onCancel={() => setApprovalOpen(false)}
+            onCancel={() => setDecision(null)}
+          />
+        ) : decision === "reject" ? (
+          <BorrowingRejectionForm
+            equipmentTitle={request.equipmentTitle}
+            onCancel={() => setDecision(null)}
           />
         ) : (
-          <button
-            type="button"
-            className="equipment-primary-button"
-            onClick={() => setApprovalOpen(true)}
-          >
-            Approve Request
-          </button>
+          <div className="borrowing-decision-actions">
+            <button
+              type="button"
+              className="equipment-primary-button"
+              onClick={() => setDecision("approve")}
+            >
+              Approve Request
+            </button>
+
+            <button
+              type="button"
+              className="borrowing-danger-button"
+              onClick={() => setDecision("reject")}
+            >
+              Reject Request
+            </button>
+          </div>
         )
       )}
     </article>

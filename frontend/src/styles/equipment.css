@@ -474,13 +474,40 @@
   font-size: 18px;
 }
 
-.borrowing-request-card > button.equipment-primary-button {
-  display: block;
-  margin-top: 12px;
+/* BOR-123 borrowing decision actions */
+.borrowing-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.borrowing-danger-button {
+  background: #fff;
+  color: #b91c1c;
+  border: 1px solid #b91c1c;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.borrowing-danger-button:not(:disabled):hover {
+  background: #fef2f2;
+}
+
+.borrowing-danger-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @media (max-width: 600px) {
-  .borrowing-request-card > button.equipment-primary-button {
+  .borrowing-decision-actions {
+    flex-direction: column;
+  }
+
+  .borrowing-decision-actions button {
     width: 100%;
     box-sizing: border-box;
   }

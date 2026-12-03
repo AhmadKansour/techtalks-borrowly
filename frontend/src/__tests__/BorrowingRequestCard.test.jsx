@@ -190,3 +190,160 @@ describe("Borrowing Approval Eligibility", () => {
     ).toHaveValue(7);
   });
 });
+
+describe("Borrowing Rejection Eligibility", () => {
+  it("shows rejection for pending incoming requests", () => {
+    renderCard({ direction: "incoming" });
+
+    expect(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("hides rejection for outgoing requests", () => {
+    renderCard({ direction: "outgoing" });
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Reject Request"
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "Approved",
+    "Rejected",
+    "Cancelled",
+    "HandedOver",
+    "Returned",
+    "Unknown"
+  ])("hides rejection for %s requests", status => {
+    renderCard({
+      direction: "incoming",
+      request: {
+        ...request,
+        status
+      }
+    });
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Reject Request"
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens the rejection interface", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Reject borrowing request"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("restores both actions when rejection is cancelled", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Cancel"
+      })
+    );
+
+    expect(
+      screen.queryByRole("heading", {
+        name: "Reject borrowing request"
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("hides approval controls while rejecting", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    );
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Approve Request"
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByLabelText(/approved duration/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides rejection controls while approving", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Approve Request"
+      })
+    );
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Reject Request"
+      })
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("heading", {
+        name: "Reject borrowing request"
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it("preserves pending status when rejection is cancelled", () => {
+    renderCard({ direction: "incoming" });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Reject Request"
+      })
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Cancel"
+      })
+    );
+
+    expect(
+      screen.getByText("Pending", { exact: true })
+    ).toBeInTheDocument();
+  });
+});
