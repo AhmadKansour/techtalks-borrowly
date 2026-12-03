@@ -59,6 +59,7 @@ export default function IncomingRequests({
               <BorrowingRequestCard
                 key={request.requestId}
                 request={request}
+                direction="incoming"
               />
             ))}
           </div>

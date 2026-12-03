@@ -116,6 +116,24 @@ describe("Incoming Borrowing Requests", () => {
     ).toBeInTheDocument();
   });
 
+  it("displays borrower information on incoming request cards", () => {
+    renderPage({
+      connected: true,
+      requests: [{
+        ...requests[0],
+        borrowerName: "Example Student"
+      }]
+    });
+
+    const card = screen.getByRole("article");
+
+    expect(within(card).getByText("Borrower"))
+      .toBeInTheDocument();
+
+    expect(within(card).getByText("Example Student"))
+      .toBeInTheDocument();
+  });
+
   it("renders multiple incoming requests", () => {
     renderPage({
       connected: true,

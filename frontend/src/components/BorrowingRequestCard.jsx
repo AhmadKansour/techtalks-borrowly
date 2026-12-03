@@ -19,7 +19,11 @@ function formatDate(value) {
   return date.toLocaleDateString();
 }
 
-export default function BorrowingRequestCard({ request }) {
+export default function BorrowingRequestCard({
+  request,
+  direction = "outgoing"
+}) {
+  const isIncoming = direction === "incoming";
   return (
     <article className="borrowing-request-card">
       <div className="borrowing-card-header">
@@ -29,6 +33,14 @@ export default function BorrowingRequestCard({ request }) {
       </div>
 
       <dl className="borrowing-card-details">
+        {isIncoming && (
+          <div>
+            <dt>Borrower</dt>
+            <dd>
+              {request.borrowerName?.trim() || "Not available"}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Requested duration</dt>
           <dd>{formatDuration(request.requestedDurationDays)}</dd>
