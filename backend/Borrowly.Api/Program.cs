@@ -231,6 +231,19 @@ if (!EF.IsDesignTime &&
         app.Logger.LogWarning(ex, "Skipped automatic test user seeding on startup.");
     }
 }
+if (!EF.IsDesignTime &&
+    app.Environment.IsDevelopment() &&
+    app.Configuration.GetValue<bool>("Database:SeedDemoData"))
+{
+    try
+    {
+        await DatabaseSeeder.SeedDemoDataAsync(app.Services);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Skipped demo data seeding on startup.");
+    }
+}
 
 app.Run();
 

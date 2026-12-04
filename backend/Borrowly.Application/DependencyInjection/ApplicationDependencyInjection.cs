@@ -15,7 +15,7 @@ public static class ApplicationDependencyInjection
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IEquipmentService, EquipmentService>();
         services.AddScoped<ICategoryService, CategoryService>();
-
+        services.AddScoped<IBorrowingService, BorrowingService>();
         return services;
     }
 }
