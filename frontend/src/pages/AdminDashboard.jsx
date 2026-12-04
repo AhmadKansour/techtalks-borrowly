@@ -2,12 +2,23 @@ import { useCallback, useEffect, useState } from "react";
 import AppNavbar from "../components/AppNavbar";
 import { useAuth } from "../context/AuthContext";
 import api, { extractApiError } from "../services/api";
+import {
+  finalizeAdminDispute,
+  getAdminDisputes,
+  resolveAdminDispute,
+} from "../services/borrowing";
 
 export default function AdminDashboard() {
   const { user: currentUser } = useAuth();
 
+  const [activeTab, setActiveTab] = useState("users");
   const [stats, setStats] = useState(null);
   const [usersData, setUsersData] = useState({ items: [], totalCount: 0, page: 1, pageSize: 10, totalPages: 1 });
+  const [disputes, setDisputes] = useState([]);
+  const [disputesLoading, setDisputesLoading] = useState(false);
+  const [disputeTarget, setDisputeTarget] = useState(null);
+  const [resolutionNote, setResolutionNote] = useState("");
+  const [finalizeOnResolve, setFinalizeOnResolve] = useState(true);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
@@ -94,6 +105,87 @@ export default function AdminDashboard() {
       active = false;
     };
   }, [fetchDashboard]);
+
+  const loadDisputes = useCallback(async () => {
+    setDisputesLoading(true);
+    try {
+      const data = await getAdminDisputes();
+      setDisputes(Array.isArray(data) ? data : []);
+    } catch (err) {
+      const parsed = extractApiError(err, "Failed to load return disputes.");
+      setFeedback({ type: "error", text: parsed.message });
+    } finally {
+      setDisputesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "disputes") return;
+    let active = true;
+
+    getAdminDisputes()
+      .then((data) => {
+        if (active) setDisputes(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) {
+          const parsed = extractApiError(err, "Failed to load return disputes.");
+          setFeedback({ type: "error", text: parsed.message });
+        }
+      })
+      .finally(() => {
+        if (active) setDisputesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  async function handleResolveDispute(e) {
+    e.preventDefault();
+    if (!disputeTarget) return;
+    setModalError("");
+    setModalBusy(true);
+    try {
+      const updated = await resolveAdminDispute(
+        disputeTarget.requestId,
+        resolutionNote.trim(),
+        finalizeOnResolve
+      );
+      setDisputes((prev) =>
+        prev.map((d) => (d.requestId === updated.requestId ? updated : d))
+      );
+      setDisputeTarget(null);
+      setResolutionNote("");
+      setFinalizeOnResolve(true);
+      setFeedback({
+        type: "success",
+        text: finalizeOnResolve
+          ? "Dispute resolved and return finalized."
+          : "Dispute resolved.",
+      });
+    } catch (err) {
+      setModalError(extractApiError(err, "Unable to resolve dispute.").message);
+    } finally {
+      setModalBusy(false);
+    }
+  }
+
+  async function handleFinalizeDispute(requestId) {
+    try {
+      const updated = await finalizeAdminDispute(requestId);
+      setDisputes((prev) =>
+        prev.map((d) => (d.requestId === updated.requestId ? updated : d))
+      );
+      setFeedback({ type: "success", text: "Return finalized and equipment marked available." });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: extractApiError(err, "Unable to finalize disputed return.").message,
+      });
+    }
+  }
 
   async function handleCreateUser(e) {
     e.preventDefault();
@@ -280,6 +372,31 @@ export default function AdminDashboard() {
           </section>
         )}
 
+        <div className="admin-tabs" role="tablist" aria-label="Admin sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "users"}
+            className={activeTab === "users" ? "btn-primary" : "btn-outline"}
+            onClick={() => setActiveTab("users")}
+          >
+            User Management
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "disputes"}
+            className={activeTab === "disputes" ? "btn-primary" : "btn-outline"}
+            onClick={() => {
+              setDisputesLoading(true);
+              setActiveTab("disputes");
+            }}
+          >
+            Return Disputes
+          </button>
+        </div>
+
+        {activeTab === "users" && (
         <section className="panel-card">
           <div className="toolbar">
             <input
@@ -472,6 +589,96 @@ export default function AdminDashboard() {
             </div>
           </div>
         </section>
+        )}
+
+        {activeTab === "disputes" && (
+          <section className="panel-card" aria-label="Return disputes">
+            <div className="toolbar">
+              <h2>Return Disputes</h2>
+              <button type="button" className="btn-outline" onClick={loadDisputes} disabled={disputesLoading}>
+                {disputesLoading ? "Refreshing..." : "Refresh"}
+              </button>
+            </div>
+
+            {disputesLoading ? (
+              <p role="status">Loading return disputes...</p>
+            ) : disputes.length === 0 ? (
+              <p className="muted-text">No return disputes have been reported.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Request</th>
+                      <th>Equipment</th>
+                      <th>Borrower / Owner</th>
+                      <th>Dispute Status</th>
+                      <th>Reason &amp; Resolution</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {disputes.map((d) => (
+                      <tr key={d.requestId}>
+                        <td>#{d.requestId}</td>
+                        <td>{d.equipmentTitle}</td>
+                        <td>
+                          <div>{d.borrowerName}</div>
+                          <small className="muted-text">Owner: {d.ownerName}</small>
+                        </td>
+                        <td>
+                          <span
+                            className={`status-badge ${
+                              d.disputeStatus === "Open" ? "status-suspended" : "status-active"
+                            }`}
+                          >
+                            {d.disputeStatus}
+                          </span>
+                        </td>
+                        <td>
+                          <div>{d.disputeReason}</div>
+                          {d.resolutionNote && (
+                            <small className="muted-text">Resolution: {d.resolutionNote}</small>
+                          )}
+                        </td>
+                        <td>
+                          <div className="table-actions">
+                            {d.disputeStatus === "Open" && (
+                              <button
+                                type="button"
+                                className="action-btn"
+                                onClick={() => {
+                                  setModalError("");
+                                  setResolutionNote("");
+                                  setFinalizeOnResolve(true);
+                                  setDisputeTarget(d);
+                                }}
+                              >
+                                Resolve
+                              </button>
+                            )}
+                            {d.disputeStatus === "Resolved" && !d.returnCompletedAt && (
+                              <button
+                                type="button"
+                                className="action-btn"
+                                onClick={() => handleFinalizeDispute(d.requestId)}
+                              >
+                                Finalize Return
+                              </button>
+                            )}
+                            {d.returnCompletedAt && (
+                              <span className="muted-text">Finalized</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       {createOpen && (
@@ -670,6 +877,51 @@ export default function AdminDashboard() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {disputeTarget && (
+        <div className="modal-overlay" onClick={() => setDisputeTarget(null)}>
+          <div className="modal-card" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>Resolve Dispute — Request #{disputeTarget.requestId}</h3>
+            <p className="muted-text">
+              <strong>Equipment:</strong> {disputeTarget.equipmentTitle}
+            </p>
+            <p className="muted-text">
+              <strong>Reported issue:</strong> {disputeTarget.disputeReason}
+            </p>
+            <form className="panel-form" onSubmit={handleResolveDispute}>
+              <div className="form-field">
+                <label htmlFor="resolutionNoteInput">Resolution note</label>
+                <textarea
+                  id="resolutionNoteInput"
+                  rows={3}
+                  required
+                  maxLength={1000}
+                  placeholder="Document the administrative decision..."
+                  value={resolutionNote}
+                  onChange={(e) => setResolutionNote(e.target.value)}
+                />
+              </div>
+              <label className="checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={finalizeOnResolve}
+                  onChange={(e) => setFinalizeOnResolve(e.target.checked)}
+                />
+                Finalize return and mark equipment available immediately
+              </label>
+              {modalError && <p className="alert-banner alert-error">{modalError}</p>}
+              <div className="modal-actions">
+                <button type="button" className="btn-outline" onClick={() => setDisputeTarget(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={modalBusy || !resolutionNote.trim()}>
+                  {modalBusy ? "Saving..." : "Submit Resolution"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

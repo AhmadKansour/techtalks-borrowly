@@ -34,3 +34,38 @@ export async function cancelBorrowingRequest(requestId) {
   const response = await api.post(`/v1/borrowing-requests/${requestId}/cancel`);
   return response.data;
 }
+
+export async function confirmHandover(requestId) {
+  const response = await api.post(`/v1/borrowing-requests/${requestId}/handover/confirm`);
+  return response.data;
+}
+
+export async function confirmReturn(requestId) {
+  const response = await api.post(`/v1/borrowing-requests/${requestId}/return/confirm`);
+  return response.data;
+}
+
+export async function openBorrowingDispute(requestId, reason) {
+  const response = await api.post(`/v1/borrowing-requests/${requestId}/dispute`, {
+    reason,
+  });
+  return response.data;
+}
+
+export async function getAdminDisputes() {
+  const response = await api.get("/admin/disputes");
+  return response.data;
+}
+
+export async function resolveAdminDispute(requestId, resolutionNote, finalizeReturn = true) {
+  const response = await api.post(`/admin/disputes/${requestId}/resolve`, {
+    resolutionNote,
+    finalizeReturn,
+  });
+  return response.data;
+}
+
+export async function finalizeAdminDispute(requestId) {
+  const response = await api.post(`/admin/disputes/${requestId}/finalize`);
+  return response.data;
+}

@@ -21,6 +21,17 @@ public static class BorrowingMapper
         RequestedAt = request.RequestedAt,
         DecidedAt = request.DecidedAt,
         CancelledAt = request.CancelledAt,
+        BorrowerHandoverConfirmedAt = request.HandoverRecord?.BorrowerConfirmedAt,
+        OwnerHandoverConfirmedAt = request.HandoverRecord?.OwnerConfirmedAt,
+        HandoverCompletedAt = request.HandoverRecord?.CompletedAt,
+        BorrowerReturnConfirmedAt = request.ReturnRecord?.BorrowerConfirmedAt,
+        OwnerReturnConfirmedAt = request.ReturnRecord?.OwnerConfirmedAt,
+        ReturnCompletedAt = request.ReturnRecord?.CompletedAt,
+        DisputeStatus = request.ReturnRecord?.DisputeStatus.ToString(),
+        DisputeReason = request.ReturnRecord?.DisputeReason,
+        ResolutionNote = request.ReturnRecord?.ResolutionNote,
+        ResolvedAt = request.ReturnRecord?.ResolvedAt,
+        FinalizedByAdminId = request.ReturnRecord?.FinalizedByAdminId,
         RowVersion = request.RowVersion ?? Array.Empty<byte>()
     };
 }

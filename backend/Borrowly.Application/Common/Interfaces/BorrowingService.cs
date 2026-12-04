@@ -32,4 +32,34 @@ public interface IBorrowingService
         int borrowerId,
         int requestId,
         CancellationToken ct = default);
+
+    Task<BorrowingResponse> ConfirmHandoverAsync(
+        int userId,
+        int requestId,
+        CancellationToken ct = default);
+
+    Task<BorrowingResponse> ConfirmReturnAsync(
+        int userId,
+        int requestId,
+        CancellationToken ct = default);
+
+    Task<BorrowingResponse> OpenDisputeAsync(
+        int userId,
+        int requestId,
+        OpenDisputeRequest request,
+        CancellationToken ct = default);
+
+    Task<IReadOnlyList<BorrowingResponse>> GetDisputedAsync(
+        CancellationToken ct = default);
+
+    Task<BorrowingResponse> ResolveDisputeAsync(
+        int adminId,
+        int requestId,
+        ResolveDisputeRequest request,
+        CancellationToken ct = default);
+
+    Task<BorrowingResponse> FinalizeDisputedReturnAsync(
+        int adminId,
+        int requestId,
+        CancellationToken ct = default);
 }

@@ -5,7 +5,10 @@ import BorrowingRequestCard from "../components/BorrowingRequestCard";
 import { extractApiError } from "../services/api";
 import {
   cancelBorrowingRequest,
+  confirmHandover,
+  confirmReturn,
   getOutgoingBorrowingRequests,
+  openBorrowingDispute,
 } from "../services/borrowing";
 
 export default function OutgoingRequests({
@@ -53,6 +56,42 @@ export default function OutgoingRequests({
       );
     } catch (err) {
       setActionError(extractApiError(err, "Unable to cancel borrowing request.").message);
+    }
+  }
+
+  async function handleConfirmHandover(requestId) {
+    setActionError("");
+    try {
+      const updated = await confirmHandover(requestId);
+      setFetchedRequests((prev) =>
+        prev.map((item) => (item.requestId === requestId ? updated : item))
+      );
+    } catch (err) {
+      setActionError(extractApiError(err, "Unable to confirm handover.").message);
+    }
+  }
+
+  async function handleConfirmReturn(requestId) {
+    setActionError("");
+    try {
+      const updated = await confirmReturn(requestId);
+      setFetchedRequests((prev) =>
+        prev.map((item) => (item.requestId === requestId ? updated : item))
+      );
+    } catch (err) {
+      setActionError(extractApiError(err, "Unable to confirm return.").message);
+    }
+  }
+
+  async function handleOpenDispute(requestId, reason) {
+    setActionError("");
+    try {
+      const updated = await openBorrowingDispute(requestId, reason);
+      setFetchedRequests((prev) =>
+        prev.map((item) => (item.requestId === requestId ? updated : item))
+      );
+    } catch (err) {
+      setActionError(extractApiError(err, "Unable to submit dispute.").message);
     }
   }
 
@@ -115,6 +154,9 @@ export default function OutgoingRequests({
                 key={request.requestId}
                 request={request}
                 onCancelRequest={shouldFetch ? handleCancelRequest : undefined}
+                onConfirmHandover={shouldFetch ? handleConfirmHandover : undefined}
+                onConfirmReturn={shouldFetch ? handleConfirmReturn : undefined}
+                onOpenDispute={shouldFetch ? handleOpenDispute : undefined}
               />
             ))}
           </div>

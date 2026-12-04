@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
 import BorrowingRequestForm from "../components/BorrowingRequestForm";
-import { getEquipmentById } from "../services/equipment";
+import {
+  getCategories,
+  getEquipmentById,
+  removeEquipment,
+  updateEquipment,
+} from "../services/equipment";
 import { extractApiError } from "../services/api";
 
 export default function EquipmentDetails() {
@@ -14,8 +19,15 @@ export default function EquipmentDetails() {
 
 function EquipmentDetailsContent({ id }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [requestFormOpen, setRequestFormOpen] = useState(false);
   const [requestSuccess, setRequestSuccess] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [editForm, setEditForm] = useState({ title: "", description: "", categoryId: "" });
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const [ownerError, setOwnerError] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   const [result, setResult] = useState(null);
 
@@ -134,7 +146,163 @@ function EquipmentDetailsContent({ id }) {
             )}
 
             {isOwner && (
-              <p>You are the owner of this equipment.</p>
+              <div className="equipment-owner-controls">
+                <p>You are the owner of this equipment.</p>
+
+                {ownerError && (
+                  <p role="alert" className="equipment-error">
+                    {ownerError}
+                  </p>
+                )}
+
+                {!editing ? (
+                  <div className="borrowing-decision-actions">
+                    <button
+                      type="button"
+                      className="equipment-secondary-button"
+                      onClick={async () => {
+                        setOwnerError("");
+                        if (categories.length === 0) {
+                          try {
+                            const cats = await getCategories();
+                            setCategories(Array.isArray(cats) ? cats : []);
+                          } catch {
+                            // Keep fallback category id
+                          }
+                        }
+                        setEditForm({
+                          title: equipment.title,
+                          description: equipment.description,
+                          categoryId: String(equipment.categoryId),
+                        });
+                        setEditing(true);
+                      }}
+                    >
+                      Edit Equipment
+                    </button>
+
+                    {!confirmRemove ? (
+                      <button
+                        type="button"
+                        className="borrowing-danger-button"
+                        disabled={!isAvailable}
+                        title={isAvailable ? "Remove equipment listing" : "Cannot remove while on loan"}
+                        onClick={() => {
+                          setOwnerError("");
+                          setConfirmRemove(true);
+                        }}
+                      >
+                        Remove Equipment
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="borrowing-danger-button"
+                          disabled={ownerBusy}
+                          onClick={async () => {
+                            setOwnerBusy(true);
+                            setOwnerError("");
+                            try {
+                              await removeEquipment(equipment.equipmentId);
+                              navigate("/equipment", { replace: true });
+                            } catch (err) {
+                              setOwnerError(extractApiError(err, "Unable to remove equipment.").message);
+                              setConfirmRemove(false);
+                            } finally {
+                              setOwnerBusy(false);
+                            }
+                          }}
+                        >
+                          {ownerBusy ? "Removing..." : "Confirm Remove"}
+                        </button>
+                        <button
+                          type="button"
+                          className="equipment-secondary-button"
+                          disabled={ownerBusy}
+                          onClick={() => setConfirmRemove(false)}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <form
+                    className="borrowing-dispute-form"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setOwnerBusy(true);
+                      setOwnerError("");
+                      try {
+                        const updated = await updateEquipment(equipment.equipmentId, {
+                          rowVersion: equipment.rowVersion,
+                          categoryId: Number(editForm.categoryId),
+                          title: editForm.title.trim(),
+                          description: editForm.description.trim(),
+                        });
+                        setResult({ id, equipment: updated });
+                        setEditing(false);
+                      } catch (err) {
+                        setOwnerError(extractApiError(err, "Unable to update equipment.").message);
+                      } finally {
+                        setOwnerBusy(false);
+                      }
+                    }}
+                  >
+                    <label htmlFor="edit-equipment-title">Title</label>
+                    <input
+                      id="edit-equipment-title"
+                      type="text"
+                      required
+                      maxLength={120}
+                      value={editForm.title}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, title: e.target.value }))}
+                    />
+
+                    {categories.length > 0 && (
+                      <>
+                        <label htmlFor="edit-equipment-category">Category</label>
+                        <select
+                          id="edit-equipment-category"
+                          value={editForm.categoryId}
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, categoryId: e.target.value }))}
+                        >
+                          {categories.map((cat) => (
+                            <option key={cat.categoryId} value={cat.categoryId}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    )}
+
+                    <label htmlFor="edit-equipment-description">Description</label>
+                    <textarea
+                      id="edit-equipment-description"
+                      rows={4}
+                      required
+                      maxLength={2000}
+                      value={editForm.description}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, description: e.target.value }))}
+                    />
+
+                    <div className="borrowing-decision-actions">
+                      <button type="submit" className="equipment-primary-button" disabled={ownerBusy}>
+                        {ownerBusy ? "Saving..." : "Save Changes"}
+                      </button>
+                      <button
+                        type="button"
+                        className="equipment-secondary-button"
+                        disabled={ownerBusy}
+                        onClick={() => setEditing(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
             )}
           </div>
         </div>

@@ -15,6 +15,7 @@ This document tracks major engineering milestones across Borrowly's domain, data
 | **2.0** | 2026-11-20 | Database Foundation (EF Core 10, SQL Server, Constraints, Concurrency, Docker, CI) | **Completed** | [CHNAGELOG_V2.md](changes/CHNAGELOG_V2.md), [database/](database/README.md) |
 | **3.0** | 2026-11-23 | Responsive Login & Registration UI | **Completed** | [frontend/ARCHITECTURE.md](frontend/ARCHITECTURE.md) |
 | **4.0** | 2026-11-25 | Full JWT Auth, Google OAuth, Password Reset, Admin Dashboard & Security QA | **Completed** | [AUTHENTICATION.md](backend/AUTHENTICATION.md), [report_test_backend.md](report_test_backend.md) |
+| **5.0** | 2026-12-04 | Full Borrowing MVP (Handover, Return, Disputes, Admin Resolution, Equipment Edit/Remove) | **Completed** | [MVP_COMPLETION_REPORT.md](MVP_COMPLETION_REPORT.md) |
 
 ---
 
