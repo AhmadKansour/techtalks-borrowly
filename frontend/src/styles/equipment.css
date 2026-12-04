@@ -512,3 +512,61 @@
     box-sizing: border-box;
   }
 }
+
+/* Handover, Return, Dispute, and Owner Controls */
+.borrowing-lifecycle-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8e0;
+}
+
+.borrowing-lifecycle-meta {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #475569;
+}
+
+.borrowing-dispute-banner {
+  margin: 10px 0 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.borrowing-dispute-banner.open {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.borrowing-dispute-banner.resolved {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.borrowing-dispute-banner p {
+  margin: 6px 0 0;
+}
+
+.borrowing-dispute-form {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.borrowing-dispute-form textarea,
+.borrowing-dispute-form input,
+.borrowing-dispute-form select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.equipment-owner-controls {
+  margin-top: 16px;
+}

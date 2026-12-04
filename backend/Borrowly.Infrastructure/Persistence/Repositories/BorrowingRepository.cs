@@ -75,6 +75,19 @@ public sealed class BorrowingRepository : IBorrowingRepository
         await _dbContext.SaveChangesAsync(ct);
     }
 
+    public async Task AddHandoverRecordAsync(HandoverRecord record, CancellationToken ct = default)
+        => await _dbContext.HandoverRecords.AddAsync(record, ct);
+
+    public async Task AddReturnRecordAsync(ReturnRecord record, CancellationToken ct = default)
+        => await _dbContext.ReturnRecords.AddAsync(record, ct);
+
+    public async Task<IReadOnlyList<BorrowingRequest>> GetDisputedAsync(CancellationToken ct = default)
+        => await WithDetails(_dbContext.BorrowingRequests.AsNoTracking())
+            .Where(r => r.ReturnRecord != null && r.ReturnRecord.DisputeStatus != DisputeStatus.None)
+            .OrderBy(r => r.ReturnRecord!.DisputeStatus == DisputeStatus.Open ? 0 : 1)
+            .ThenByDescending(r => r.RequestedAt)
+            .ToListAsync(ct);
+
     private static IQueryable<BorrowingRequest> WithDetails(IQueryable<BorrowingRequest> query)
     => query
         .Include(r => r.Equipment).ThenInclude(e => e.Owner)

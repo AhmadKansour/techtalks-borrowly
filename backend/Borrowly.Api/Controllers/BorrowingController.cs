@@ -129,6 +129,53 @@ public sealed class BorrowingController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("{id:int}/handover/confirm")]
+    [ProducesResponseType(typeof(BorrowingResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BorrowingResponse>> ConfirmHandover(
+        int id,
+        CancellationToken ct)
+    {
+        var userId = GetRequiredUserId();
+        var result = await _borrowingService.ConfirmHandoverAsync(userId, id, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:int}/return/confirm")]
+    [ProducesResponseType(typeof(BorrowingResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BorrowingResponse>> ConfirmReturn(
+        int id,
+        CancellationToken ct)
+    {
+        var userId = GetRequiredUserId();
+        var result = await _borrowingService.ConfirmReturnAsync(userId, id, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("{id:int}/dispute")]
+    [ProducesResponseType(typeof(BorrowingResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BorrowingResponse>> OpenDispute(
+        int id,
+        [FromBody] OpenDisputeRequest request,
+        CancellationToken ct)
+    {
+        var userId = GetRequiredUserId();
+        var result = await _borrowingService.OpenDisputeAsync(userId, id, request, ct);
+        return Ok(result);
+    }
+
     private int GetRequiredUserId()
     {
         return _currentUserService.UserId

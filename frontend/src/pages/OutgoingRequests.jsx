@@ -5,7 +5,10 @@ import BorrowingRequestCard from "../components/BorrowingRequestCard";
 import { extractApiError } from "../services/api";
 import {
   cancelBorrowingRequest,
+  confirmHandover,
+  confirmReturn,
   getOutgoingBorrowingRequests,
+  openBorrowingDispute,
 } from "../services/borrowing";
 
 export default function OutgoingRequests({
@@ -56,9 +59,46 @@ export default function OutgoingRequests({
     }
   }
 
+  async function handleConfirmHandover(requestId) {
+    setActionError("");
+    try {
+      const updated = await confirmHandover(requestId);
+      setFetchedRequests((prev) =>
+        prev.map((item) => (item.requestId === requestId ? updated : item))
+      );
+    } catch (err) {
+      setActionError(extractApiError(err, "Unable to confirm handover.").message);
+    }
+  }
+
+  async function handleConfirmReturn(requestId) {
+    setActionError("");
+    try {
+      const updated = await confirmReturn(requestId);
+      setFetchedRequests((prev) =>
+        prev.map((item) => (item.requestId === requestId ? updated : item))
+      );
+    } catch (err) {
+      setActionError(extractApiError(err, "Unable to confirm return.").message);
+    }
+  }
+
+  async function handleOpenDispute(requestId, reason) {
+    setActionError("");
+    try {
+      const updated = await openBorrowingDispute(requestId, reason);
+      setFetchedRequests((prev) =>
+        prev.map((item) => (item.requestId === requestId ? updated : item))
+      );
+    } catch (err) {
+      setActionError(extractApiError(err, "Unable to submit dispute.").message);
+      return false;
+    }
+  }
+
   const requests = controlledRequests ?? fetchedRequests;
   const loading = isControlled ? controlledLoading : fetchLoading;
-  const error = controlledError || fetchError || actionError;
+  const error = controlledError || fetchError;
 
   return (
     <>
@@ -80,6 +120,12 @@ export default function OutgoingRequests({
             Browse Equipment
           </Link>
         </div>
+
+        {actionError && (
+          <p role="alert" className="equipment-error">
+            {actionError}
+          </p>
+        )}
 
         {loading ? (
           <p role="status">Loading borrowing requests...</p>
@@ -115,6 +161,9 @@ export default function OutgoingRequests({
                 key={request.requestId}
                 request={request}
                 onCancelRequest={shouldFetch ? handleCancelRequest : undefined}
+                onConfirmHandover={shouldFetch ? handleConfirmHandover : undefined}
+                onConfirmReturn={shouldFetch ? handleConfirmReturn : undefined}
+                onOpenDispute={shouldFetch ? handleOpenDispute : undefined}
               />
             ))}
           </div>

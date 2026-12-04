@@ -24,3 +24,12 @@ export async function getMyEquipment() {
   const response = await api.get("/v1/equipment/mine");
   return response.data;
 }
+
+export async function updateEquipment(id, equipment) {
+  const response = await api.put(`/v1/equipment/${id}`, equipment);
+  return response.data;
+}
+
+export async function removeEquipment(id) {
+  await api.delete(`/v1/equipment/${id}`);
+}

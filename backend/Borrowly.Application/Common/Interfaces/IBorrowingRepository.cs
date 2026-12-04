@@ -24,4 +24,10 @@ public interface IBorrowingRepository
     Task RejectAsync(BorrowingRequest request, CancellationToken ct = default);
 
     Task CancelAsync(BorrowingRequest request, CancellationToken ct = default);
+
+    Task AddHandoverRecordAsync(HandoverRecord record, CancellationToken ct = default);
+
+    Task AddReturnRecordAsync(ReturnRecord record, CancellationToken ct = default);
+
+    Task<IReadOnlyList<BorrowingRequest>> GetDisputedAsync(CancellationToken ct = default);
 }

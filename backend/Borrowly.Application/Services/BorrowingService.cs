@@ -217,6 +217,306 @@ public sealed class BorrowingService : IBorrowingService
         return BorrowingMapper.MapToResponse(borrowing);
     }
 
+    public async Task<BorrowingResponse> ConfirmHandoverAsync(
+        int userId,
+        int requestId,
+        CancellationToken ct = default)
+    {
+        await EnsureActiveStudentAsync(userId, ct);
+
+        var borrowing = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+
+        var isBorrower = borrowing.BorrowerId == userId;
+        var isOwner = borrowing.Equipment.OwnerId == userId;
+
+        if (!isBorrower && !isOwner)
+        {
+            throw new ForbiddenAccessException(
+                "Only the borrower or equipment owner can confirm handover.",
+                "BORROWING_NOT_PARTICIPANT");
+        }
+
+        if (borrowing.Status != BorrowingStatus.Approved)
+        {
+            throw new ConflictException(
+                "Handover can only be confirmed for approved borrowing requests.",
+                "BORROWING_NOT_APPROVED");
+        }
+
+        var handover = borrowing.HandoverRecord;
+        if (handover is null)
+        {
+            handover = new HandoverRecord(borrowing.RequestId);
+            await _borrowingRepository.AddHandoverRecordAsync(handover, ct);
+        }
+
+        try
+        {
+            if (isBorrower)
+            {
+                handover.ConfirmByBorrower();
+            }
+            else
+            {
+                handover.ConfirmByOwner();
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new ConflictException(ex.Message, "HANDOVER_ALREADY_CONFIRMED");
+        }
+
+        if (handover.CompletedAt.HasValue)
+        {
+            borrowing.MarkAsHandedOver();
+            if (borrowing.Equipment.AvailabilityStatus == AvailabilityStatus.Available)
+            {
+                borrowing.Equipment.MarkAsOnLoan();
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+        return BorrowingMapper.MapToResponse(updated);
+    }
+
+    public async Task<BorrowingResponse> ConfirmReturnAsync(
+        int userId,
+        int requestId,
+        CancellationToken ct = default)
+    {
+        await EnsureActiveStudentAsync(userId, ct);
+
+        var borrowing = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+
+        var isBorrower = borrowing.BorrowerId == userId;
+        var isOwner = borrowing.Equipment.OwnerId == userId;
+
+        if (!isBorrower && !isOwner)
+        {
+            throw new ForbiddenAccessException(
+                "Only the borrower or equipment owner can confirm return.",
+                "BORROWING_NOT_PARTICIPANT");
+        }
+
+        if (borrowing.Status != BorrowingStatus.HandedOver)
+        {
+            throw new ConflictException(
+                "Return can only be confirmed for handed-over borrowing requests.",
+                "BORROWING_NOT_HANDED_OVER");
+        }
+
+        var returnRecord = borrowing.ReturnRecord;
+        if (returnRecord is null)
+        {
+            returnRecord = new ReturnRecord(borrowing.RequestId);
+            await _borrowingRepository.AddReturnRecordAsync(returnRecord, ct);
+        }
+
+        try
+        {
+            if (isBorrower)
+            {
+                returnRecord.ConfirmByBorrower();
+            }
+            else
+            {
+                returnRecord.ConfirmByOwner();
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new ConflictException(ex.Message, "RETURN_CONFIRMATION_BLOCKED");
+        }
+
+        if (returnRecord.CompletedAt.HasValue)
+        {
+            borrowing.MarkAsReturned();
+            if (!borrowing.Equipment.IsRemoved
+                && borrowing.Equipment.AvailabilityStatus == AvailabilityStatus.OnLoan)
+            {
+                borrowing.Equipment.MarkAsAvailable();
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+        return BorrowingMapper.MapToResponse(updated);
+    }
+
+    public async Task<BorrowingResponse> OpenDisputeAsync(
+        int userId,
+        int requestId,
+        OpenDisputeRequest request,
+        CancellationToken ct = default)
+    {
+        await EnsureActiveStudentAsync(userId, ct);
+
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length > 500)
+        {
+            throw new DomainValidationException(
+                "Dispute reason is required and cannot exceed 500 characters.",
+                "INVALID_DISPUTE_REASON");
+        }
+
+        var borrowing = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+
+        var isBorrower = borrowing.BorrowerId == userId;
+        var isOwner = borrowing.Equipment.OwnerId == userId;
+
+        if (!isBorrower && !isOwner)
+        {
+            throw new ForbiddenAccessException(
+                "Only the borrower or equipment owner can open a dispute.",
+                "BORROWING_NOT_PARTICIPANT");
+        }
+
+        if (borrowing.Status != BorrowingStatus.HandedOver)
+        {
+            throw new ConflictException(
+                "Disputes can only be opened while equipment is handed over.",
+                "BORROWING_NOT_HANDED_OVER");
+        }
+
+        var returnRecord = borrowing.ReturnRecord;
+        if (returnRecord is null)
+        {
+            returnRecord = new ReturnRecord(borrowing.RequestId);
+            await _borrowingRepository.AddReturnRecordAsync(returnRecord, ct);
+        }
+
+        try
+        {
+            returnRecord.OpenDispute(request.Reason);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new ConflictException(ex.Message, "DISPUTE_ALREADY_EXISTS");
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+        return BorrowingMapper.MapToResponse(updated);
+    }
+
+    public async Task<IReadOnlyList<BorrowingResponse>> GetDisputedAsync(
+        CancellationToken ct = default)
+    {
+        var requests = await _borrowingRepository.GetDisputedAsync(ct);
+        return requests.Select(BorrowingMapper.MapToResponse).ToList();
+    }
+
+    public async Task<BorrowingResponse> ResolveDisputeAsync(
+        int adminId,
+        int requestId,
+        ResolveDisputeRequest request,
+        CancellationToken ct = default)
+    {
+        var admin = await EnsureActiveAdminAsync(adminId, ct);
+
+        if (string.IsNullOrWhiteSpace(request.ResolutionNote) || request.ResolutionNote.Trim().Length > 1000)
+        {
+            throw new DomainValidationException(
+                "Resolution note is required and cannot exceed 1000 characters.",
+                "INVALID_RESOLUTION_NOTE");
+        }
+
+        var borrowing = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+
+        if (borrowing.ReturnRecord is null || borrowing.ReturnRecord.DisputeStatus != DisputeStatus.Open)
+        {
+            throw new ConflictException(
+                "Only open disputes can be resolved.",
+                "DISPUTE_NOT_OPEN");
+        }
+
+        borrowing.ReturnRecord.ResolveDispute(admin, request.ResolutionNote);
+
+        if (request.FinalizeReturn)
+        {
+            borrowing.ReturnRecord.FinalizeReturnByAdmin(admin);
+            if (borrowing.Status == BorrowingStatus.HandedOver)
+            {
+                borrowing.MarkAsReturned();
+            }
+
+            if (!borrowing.Equipment.IsRemoved
+                && borrowing.Equipment.AvailabilityStatus == AvailabilityStatus.OnLoan)
+            {
+                borrowing.Equipment.MarkAsAvailable();
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+        return BorrowingMapper.MapToResponse(updated);
+    }
+
+    public async Task<BorrowingResponse> FinalizeDisputedReturnAsync(
+        int adminId,
+        int requestId,
+        CancellationToken ct = default)
+    {
+        var admin = await EnsureActiveAdminAsync(adminId, ct);
+
+        var borrowing = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+
+        if (borrowing.ReturnRecord is null
+            || borrowing.ReturnRecord.DisputeStatus != DisputeStatus.Resolved
+            || borrowing.ReturnRecord.CompletedAt.HasValue)
+        {
+            throw new ConflictException(
+                "Only unresolved-return disputes that are already resolved can be finalized.",
+                "DISPUTE_CANNOT_BE_FINALIZED");
+        }
+
+        borrowing.ReturnRecord.FinalizeReturnByAdmin(admin);
+
+        if (borrowing.Status == BorrowingStatus.HandedOver)
+        {
+            borrowing.MarkAsReturned();
+        }
+
+        if (!borrowing.Equipment.IsRemoved
+            && borrowing.Equipment.AvailabilityStatus == AvailabilityStatus.OnLoan)
+        {
+            borrowing.Equipment.MarkAsAvailable();
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
+            ?? throw RequestNotFound(requestId);
+        return BorrowingMapper.MapToResponse(updated);
+    }
+
+    private async Task<User> EnsureActiveAdminAsync(int adminId, CancellationToken ct)
+    {
+        var user = await _userRepository.GetActiveByIdAsync(adminId, ct);
+
+        if (user is null || user.IsSuspended || user.Role != UserRole.Admin)
+        {
+            throw new ForbiddenAccessException(
+                "Only active administrators can manage disputes.",
+                "ADMIN_ACCESS_DENIED");
+        }
+
+        return user;
+    }
+
     private async Task EnsureActiveStudentAsync(int userId, CancellationToken ct)
     {
         var user = await _userRepository.GetActiveByIdAsync(userId, ct);
