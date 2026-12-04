@@ -143,6 +143,12 @@ public sealed class BorrowingRequestsCancelAndConcurrencyTests(BorrowlyWebApplic
                     && (r.Status == Borrowly.Domain.Enums.BorrowingStatus.Approved
                         || r.Status == Borrowly.Domain.Enums.BorrowingStatus.HandedOver));
             Assert.Equal(1, approvedCount);
+
+            var pendingCount = await db.BorrowingRequests
+                .CountAsync(r => r.EquipmentId == equipmentId
+                    && r.Status == Borrowly.Domain.Enums.BorrowingStatus.Pending);
+
+            Assert.Equal(1, pendingCount);
         }
         finally
         {

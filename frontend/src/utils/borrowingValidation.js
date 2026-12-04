@@ -1,4 +1,4 @@
-export const MAX_DURATION = 2147483647;
+export const MAX_DURATION = 90;
 
 export function validateDuration(value) {
   if (value.trim() === "") {

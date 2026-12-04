@@ -144,6 +144,14 @@ public sealed class BorrowingService : IBorrowingService
                 "BORROWING_NOT_PENDING");
         }
 
+        if (borrowing.Equipment.IsRemoved
+            || borrowing.Equipment.AvailabilityStatus != AvailabilityStatus.Available)
+        {
+            throw new ConflictException(
+                "This equipment is currently unavailable for borrowing.",
+                "EQUIPMENT_UNAVAILABLE");
+        }
+
         await _borrowingRepository.ApproveAsync(
             borrowing, request.ApprovedDurationDays, ct);
 

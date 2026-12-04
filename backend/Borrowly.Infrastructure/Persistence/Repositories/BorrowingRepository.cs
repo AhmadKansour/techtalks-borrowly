@@ -98,5 +98,8 @@ public sealed class BorrowingRepository : IBorrowingRepository
     private static bool IsUniqueViolation(DbUpdateException ex)
         => ex.InnerException is SqlException sqlEx
             && (sqlEx.Number == UniqueIndexViolation
-                || sqlEx.Number == UniqueConstraintViolation);
+                || sqlEx.Number == UniqueConstraintViolation)
+            && sqlEx.Message.Contains(
+                "'IX_BORROWING_REQUEST_EquipmentId'",
+                StringComparison.OrdinalIgnoreCase);
 }

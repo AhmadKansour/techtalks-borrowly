@@ -70,6 +70,11 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("[Status] IN (N'Approved', N'HandedOver')");
 
+                    b.HasIndex("EquipmentId", "BorrowerId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_BORROWING_REQUEST_Pending")
+                        .HasFilter("[Status] = N'Pending'");
+
                     b.HasIndex("EquipmentId", "Status");
 
                     b.ToTable("BORROWING_REQUEST", null, t =>

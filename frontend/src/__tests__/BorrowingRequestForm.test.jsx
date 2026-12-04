@@ -57,7 +57,7 @@ describe("Borrowing Request Form", () => {
     }
   );
 
-  it.each(["1", "7", "2147483647"])(
+  it.each(["1", "7", "90"])(
     "accepts valid duration %s",
     value => {
       const { input } = renderForm();
@@ -75,7 +75,7 @@ describe("Borrowing Request Form", () => {
     const { input } = renderForm();
 
     fireEvent.change(input, {
-      target: { value: "2147483648" }
+      target: { value: "91" }
     });
 
     expect(screen.getByRole("alert"))
