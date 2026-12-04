@@ -1,13 +1,65 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
 import BorrowingRequestCard from "../components/BorrowingRequestCard";
+import { extractApiError } from "../services/api";
+import {
+  cancelBorrowingRequest,
+  getOutgoingBorrowingRequests,
+} from "../services/borrowing";
 
 export default function OutgoingRequests({
-  requests = [],
-  loading = false,
-  error = "",
-  connected = false
+  requests: controlledRequests,
+  loading: controlledLoading = false,
+  error: controlledError = "",
+  connected = false,
 }) {
+  const isControlled = controlledRequests !== undefined || Boolean(controlledError) || controlledLoading;
+  const shouldFetch = connected && !isControlled;
+
+  const [fetchedRequests, setFetchedRequests] = useState([]);
+  const [fetchLoading, setFetchLoading] = useState(shouldFetch);
+  const [fetchError, setFetchError] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    if (!shouldFetch) return;
+
+    let active = true;
+    getOutgoingBorrowingRequests()
+      .then((data) => {
+        if (active) setFetchedRequests(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) {
+          setFetchError(extractApiError(err, "Unable to retrieve borrowing requests.").message);
+        }
+      })
+      .finally(() => {
+        if (active) setFetchLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [shouldFetch]);
+
+  async function handleCancelRequest(requestId) {
+    setActionError("");
+    try {
+      const updated = await cancelBorrowingRequest(requestId);
+      setFetchedRequests((prev) =>
+        prev.map((item) => (item.requestId === requestId ? updated : item))
+      );
+    } catch (err) {
+      setActionError(extractApiError(err, "Unable to cancel borrowing request.").message);
+    }
+  }
+
+  const requests = controlledRequests ?? fetchedRequests;
+  const loading = isControlled ? controlledLoading : fetchLoading;
+  const error = controlledError || fetchError || actionError;
+
   return (
     <>
       <AppNavbar />
@@ -62,6 +114,7 @@ export default function OutgoingRequests({
               <BorrowingRequestCard
                 key={request.requestId}
                 request={request}
+                onCancelRequest={shouldFetch ? handleCancelRequest : undefined}
               />
             ))}
           </div>

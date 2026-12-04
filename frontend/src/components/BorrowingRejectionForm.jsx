@@ -3,7 +3,8 @@ import BorrowingDecisionConfirmation from "./BorrowingDecisionConfirmation";
 
 export default function BorrowingRejectionForm({
   equipmentTitle,
-  onCancel
+  onCancel,
+  onConfirm,
 }) {
   const [reviewing, setReviewing] = useState(false);
 
@@ -13,6 +14,7 @@ export default function BorrowingRejectionForm({
         decision="reject"
         equipmentTitle={equipmentTitle}
         onBack={() => setReviewing(false)}
+        onConfirm={onConfirm}
       />
     );
   }

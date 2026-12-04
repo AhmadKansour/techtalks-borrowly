@@ -24,11 +24,31 @@ function formatDate(value) {
 
 export default function BorrowingRequestCard({
   request,
-  direction = "outgoing"
+  direction = "outgoing",
+  onApprove,
+  onReject,
+  onCancelRequest,
 }) {
   const isIncoming = direction === "incoming";
   const canDecide = isIncoming && request.status === "Pending";
+  const canCancel =
+    !isIncoming &&
+    typeof onCancelRequest === "function" &&
+    (request.status === "Pending" || request.status === "Approved");
+
   const [decision, setDecision] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  async function handleCancelClick() {
+    if (!canCancel || cancelling) return;
+    setCancelling(true);
+    try {
+      await onCancelRequest(request.requestId);
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <article className="borrowing-request-card">
       <div className="borrowing-card-header">
@@ -73,6 +93,19 @@ export default function BorrowingRequestCard({
         View Equipment
       </Link>
 
+      {canCancel && (
+        <div className="borrowing-decision-actions">
+          <button
+            type="button"
+            className="borrowing-danger-button"
+            disabled={cancelling}
+            onClick={handleCancelClick}
+          >
+            {cancelling ? "Cancelling..." : "Cancel Request"}
+          </button>
+        </div>
+      )}
+
       {canDecide && (
         decision === "approve" ? (
           <BorrowingApprovalForm
@@ -80,11 +113,27 @@ export default function BorrowingRequestCard({
             equipmentTitle={request.equipmentTitle}
             requestedDurationDays={request.requestedDurationDays}
             onCancel={() => setDecision(null)}
+            onConfirm={
+              onApprove
+                ? async (days) => {
+                    await onApprove(request.requestId, days);
+                    setDecision(null);
+                  }
+                : undefined
+            }
           />
         ) : decision === "reject" ? (
           <BorrowingRejectionForm
             equipmentTitle={request.equipmentTitle}
             onCancel={() => setDecision(null)}
+            onConfirm={
+              onReject
+                ? async () => {
+                    await onReject(request.requestId);
+                    setDecision(null);
+                  }
+                : undefined
+            }
           />
         ) : (
           <div className="borrowing-decision-actions">

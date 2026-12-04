@@ -1,10 +1,36 @@
+import { useState } from "react";
+import { extractApiError } from "../services/api";
+
 export default function BorrowingDecisionConfirmation({
   decision,
   equipmentTitle,
   approvedDurationDays,
-  onBack
+  onBack,
+  onConfirm,
 }) {
   const isApproval = decision === "approve";
+  const isLive = typeof onConfirm === "function";
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleConfirm() {
+    if (!isLive || submitting) return;
+
+    setError("");
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } catch (err) {
+      setError(
+        extractApiError(
+          err,
+          `Unable to ${isApproval ? "approve" : "reject"} borrowing request.`
+        ).message
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <section className="borrowing-request-form">
@@ -44,6 +70,12 @@ export default function BorrowingDecisionConfirmation({
           : "You are declining this borrowing request."}
       </p>
 
+      {error && (
+        <p className="borrowing-validation-error" role="alert">
+          {error}
+        </p>
+      )}
+
       <div className="equipment-form">
         <button
           type="button"
@@ -52,19 +84,27 @@ export default function BorrowingDecisionConfirmation({
               ? "equipment-primary-button"
               : "borrowing-danger-button"
           }
-          disabled
+          disabled={!isLive || submitting}
+          onClick={handleConfirm}
         >
-          {isApproval ? "Confirm Approval" : "Confirm Rejection"}
+          {submitting
+            ? "Submitting..."
+            : isApproval
+            ? "Confirm Approval"
+            : "Confirm Rejection"}
         </button>
 
-        <p role="status">
-          {isApproval ? "Approval" : "Rejection"} submission is not yet available.
-        </p>
+        {!isLive && (
+          <p role="status">
+            {isApproval ? "Approval" : "Rejection"} submission is not yet available.
+          </p>
+        )}
 
         <button
           type="button"
           className="equipment-secondary-button"
           onClick={onBack}
+          disabled={submitting}
         >
           Go Back
         </button>

@@ -1,16 +1,45 @@
 import { useState } from "react";
-
+import { createBorrowingRequest } from "../services/borrowing";
+import { extractApiError } from "../services/api";
 import { MAX_DURATION, validateDuration } from "../utils/borrowingValidation";
 
 export default function BorrowingRequestForm({
+  equipmentId,
   equipmentTitle,
-  onCancel
+  onCancel,
+  onSuccess,
 }) {
   const [duration, setDuration] = useState("");
   const [touched, setTouched] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
+  const isLive = equipmentId != null;
   const validationError = validateDuration(duration);
   const showError = touched && Boolean(validationError);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setTouched(true);
+    setSubmitError("");
+
+    if (!isLive || validationError) return;
+
+    setSubmitting(true);
+    try {
+      const created = await createBorrowingRequest({
+        equipmentId: Number(equipmentId),
+        durationDays: Number(duration),
+      });
+      onSuccess?.(created);
+    } catch (err) {
+      setSubmitError(
+        extractApiError(err, "Unable to submit borrowing request.").message
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <section className="borrowing-request-form">
@@ -22,7 +51,7 @@ export default function BorrowingRequestForm({
 
       <form
         className="equipment-form"
-        onSubmit={event => event.preventDefault()}
+        onSubmit={handleSubmit}
       >
         <label htmlFor="borrowing-duration">
           Requested duration (days)
@@ -39,6 +68,7 @@ export default function BorrowingRequestForm({
           onChange={event => {
             setDuration(event.target.value);
             setTouched(true);
+            setSubmitError("");
           }}
           onBlur={() => setTouched(true)}
           aria-invalid={showError}
@@ -58,6 +88,12 @@ export default function BorrowingRequestForm({
           </p>
         )}
 
+        {submitError && (
+          <p className="borrowing-validation-error" role="alert">
+            {submitError}
+          </p>
+        )}
+
         <p>
           The equipment owner will review your request
           and decide whether to approve it.
@@ -66,19 +102,22 @@ export default function BorrowingRequestForm({
         <button
           type="submit"
           className="equipment-primary-button"
-          disabled
+          disabled={!isLive || Boolean(validationError) || submitting}
         >
-          Submit Request
+          {submitting ? "Submitting..." : "Submit Request"}
         </button>
 
-        <p role="status">
-          Request submission is not yet available.
-        </p>
+        {!isLive && (
+          <p role="status">
+            Request submission is not yet available.
+          </p>
+        )}
 
         <button
           type="button"
           className="equipment-secondary-button"
           onClick={onCancel}
+          disabled={submitting}
         >
           Cancel
         </button>
