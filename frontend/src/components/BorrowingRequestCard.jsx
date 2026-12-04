@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import BorrowingStatus from "./BorrowingStatus";
+import BorrowingApprovalForm from "./BorrowingApprovalForm";
+import BorrowingRejectionForm from "./BorrowingRejectionForm";
 
 function formatDuration(days) {
   if (days == null) return "Not specified";
@@ -19,7 +22,13 @@ function formatDate(value) {
   return date.toLocaleDateString();
 }
 
-export default function BorrowingRequestCard({ request }) {
+export default function BorrowingRequestCard({
+  request,
+  direction = "outgoing"
+}) {
+  const isIncoming = direction === "incoming";
+  const canDecide = isIncoming && request.status === "Pending";
+  const [decision, setDecision] = useState(null);
   return (
     <article className="borrowing-request-card">
       <div className="borrowing-card-header">
@@ -29,6 +38,14 @@ export default function BorrowingRequestCard({ request }) {
       </div>
 
       <dl className="borrowing-card-details">
+        {isIncoming && (
+          <div>
+            <dt>Borrower</dt>
+            <dd>
+              {request.borrowerName?.trim() || "Not available"}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Requested duration</dt>
           <dd>{formatDuration(request.requestedDurationDays)}</dd>
@@ -55,6 +72,40 @@ export default function BorrowingRequestCard({ request }) {
       >
         View Equipment
       </Link>
+
+      {canDecide && (
+        decision === "approve" ? (
+          <BorrowingApprovalForm
+            key={request.requestId}
+            equipmentTitle={request.equipmentTitle}
+            requestedDurationDays={request.requestedDurationDays}
+            onCancel={() => setDecision(null)}
+          />
+        ) : decision === "reject" ? (
+          <BorrowingRejectionForm
+            equipmentTitle={request.equipmentTitle}
+            onCancel={() => setDecision(null)}
+          />
+        ) : (
+          <div className="borrowing-decision-actions">
+            <button
+              type="button"
+              className="equipment-primary-button"
+              onClick={() => setDecision("approve")}
+            >
+              Approve Request
+            </button>
+
+            <button
+              type="button"
+              className="borrowing-danger-button"
+              onClick={() => setDecision("reject")}
+            >
+              Reject Request
+            </button>
+          </div>
+        )
+      )}
     </article>
   );
 }
