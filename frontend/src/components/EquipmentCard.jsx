@@ -7,7 +7,7 @@ export default function EquipmentCard({ equipment }) {
   return (
     <article className="equipment-card">
       <div className="equipment-image">
-        <span>ðŸ“¦</span>
+        <span aria-hidden="true">&#128230;</span>
       </div>
 
       <div className="equipment-card-content">

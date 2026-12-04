@@ -1,11 +1,20 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 import { Link, useParams } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
+import BorrowingRequestForm from "../components/BorrowingRequestForm";
 import { getEquipmentById } from "../services/equipment";
 import { extractApiError } from "../services/api";
 
 export default function EquipmentDetails() {
   const { id } = useParams();
+
+  return <EquipmentDetailsContent key={id} id={id} />;
+}
+
+function EquipmentDetailsContent({ id }) {
+  const { user } = useAuth();
+  const [requestFormOpen, setRequestFormOpen] = useState(false);
 
   const [result, setResult] = useState(null);
 
@@ -47,6 +56,14 @@ export default function EquipmentDetails() {
   }
 
   const isAvailable = equipment.availabilityStatus === "Available";
+  const isOwner = user?.userId === equipment.ownerId;
+
+  const canRequest =
+    user?.role === "Student" &&
+    user?.userId != null &&
+    equipment.ownerId != null &&
+    !isOwner &&
+    isAvailable;
 
   return (
     <>
@@ -81,6 +98,31 @@ export default function EquipmentDetails() {
                 ? "This equipment is currently available for borrowing."
                 : "This equipment is currently on loan."}
             </p>
+            {canRequest && (
+              <>
+                {!requestFormOpen && (
+                  <button
+                    type="button"
+                    className="equipment-primary-button"
+                    onClick={() => setRequestFormOpen(true)}
+                  >
+                    Request Equipment
+                  </button>
+                )}
+
+                {requestFormOpen && (
+                  <BorrowingRequestForm
+                    key={`${user.userId}:${equipment.equipmentId}`}
+                    equipmentTitle={equipment.title}
+                    onCancel={() => setRequestFormOpen(false)}
+                  />
+                )}
+              </>
+            )}
+
+            {isOwner && (
+              <p>You are the owner of this equipment.</p>
+            )}
           </div>
         </div>
       </main>

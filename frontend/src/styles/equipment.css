@@ -70,7 +70,7 @@
 
 .equipment-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 24px;
   margin-top: 20px;
 }
@@ -188,6 +188,7 @@
 }
 
 .equipment-detail-image {
+  align-self: start;
   min-height: 350px;
   border-radius: 16px;
   font-size: 100px;
@@ -241,4 +242,273 @@
 .equipment-page button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+
+/* Equipment pagination */
+.equipment-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.equipment-pagination span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Borrowing request form */
+.borrowing-request-form {
+  margin-top: 24px;
+  padding: 24px;
+  background: #f8faf8;
+  border: 1px solid #e2e8e0;
+  border-radius: 12px;
+}
+
+.borrowing-request-form h2 {
+  margin-top: 0;
+}
+
+.borrowing-request-form input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Borrowing duration validation */
+.borrowing-request-form input[aria-invalid="true"] {
+  border-color: #dc2626;
+  background: #fffafa;
+}
+
+.borrowing-validation-error {
+  color: #dc2626;
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Borrowing request empty states */
+.borrowing-empty-state {
+  padding: 40px 24px;
+  text-align: center;
+  background: white;
+  border: 1px solid #e2e8e0;
+  border-radius: 16px;
+}
+
+.borrowing-empty-state h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+
+.borrowing-empty-state p {
+  color: #64748b;
+  margin-bottom: 20px;
+}
+
+/* Borrowing request cards */
+.borrowing-request-list {
+  display: grid;
+  gap: 20px;
+}
+
+.borrowing-request-card {
+  background: white;
+  border: 1px solid #e2e8e0;
+  border-radius: 16px;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+
+.borrowing-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.borrowing-card-header h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.borrowing-status {
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.borrowing-card-details {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8e0;
+}
+
+.borrowing-card-details div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.borrowing-card-details dt {
+  color: #64748b;
+}
+
+.borrowing-card-details dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.borrowing-card-link {
+  display: inline-block;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .borrowing-request-card {
+    padding: 16px;
+  }
+
+  .borrowing-card-details div {
+    flex-direction: column;
+  }
+
+  .borrowing-card-link {
+    display: block;
+    text-align: center;
+  }
+}
+
+/* Borrowing request status indicators */
+.borrowing-status.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.borrowing-status.approved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.borrowing-status.rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.borrowing-status.cancelled,
+.borrowing-status.unknown {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.borrowing-status.handed-over {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.borrowing-status.returned {
+  background: #ccfbf1;
+  color: #115e59;
+}
+
+/* BOR-118 responsive improvements */
+.equipment-detail-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.equipment-detail-info,
+.borrowing-request-form,
+.borrowing-request-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .equipment-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .equipment-detail-info {
+    padding: 0;
+  }
+
+  .borrowing-request-form {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .equipment-page h1 {
+    font-size: 26px;
+  }
+
+  .equipment-header > .equipment-primary-button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .borrowing-empty-state {
+    padding: 24px 16px;
+  }
+
+  .borrowing-request-form button {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
+/* BOR-122 approval interface */
+.borrowing-request-form h3 {
+  margin-top: 0;
+  font-size: 18px;
+}
+
+/* BOR-123 borrowing decision actions */
+.borrowing-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.borrowing-danger-button {
+  background: #fff;
+  color: #b91c1c;
+  border: 1px solid #b91c1c;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.borrowing-danger-button:not(:disabled):hover {
+  background: #fef2f2;
+}
+
+.borrowing-danger-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .borrowing-decision-actions {
+    flex-direction: column;
+  }
+
+  .borrowing-decision-actions button {
+    width: 100%;
+    box-sizing: border-box;
+  }
 }
