@@ -104,7 +104,8 @@ export default function BorrowingRequestCard({
     if (!disputeReason.trim() || submittingDispute) return;
     setSubmittingDispute(true);
     try {
-      await onOpenDispute(request.requestId, disputeReason.trim());
+      const result = await onOpenDispute(request.requestId, disputeReason.trim());
+      if (result === false) return;
       setDisputeOpen(false);
       setDisputeReason("");
     } finally {

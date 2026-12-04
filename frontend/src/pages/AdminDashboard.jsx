@@ -388,6 +388,7 @@ export default function AdminDashboard() {
             aria-selected={activeTab === "disputes"}
             className={activeTab === "disputes" ? "btn-primary" : "btn-outline"}
             onClick={() => {
+              if (activeTab === "disputes") return;
               setDisputesLoading(true);
               setActiveTab("disputes");
             }}

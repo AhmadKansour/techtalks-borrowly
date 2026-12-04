@@ -92,12 +92,13 @@ export default function OutgoingRequests({
       );
     } catch (err) {
       setActionError(extractApiError(err, "Unable to submit dispute.").message);
+      return false;
     }
   }
 
   const requests = controlledRequests ?? fetchedRequests;
   const loading = isControlled ? controlledLoading : fetchLoading;
-  const error = controlledError || fetchError || actionError;
+  const error = controlledError || fetchError;
 
   return (
     <>
@@ -119,6 +120,12 @@ export default function OutgoingRequests({
             Browse Equipment
           </Link>
         </div>
+
+        {actionError && (
+          <p role="alert" className="equipment-error">
+            {actionError}
+          </p>
+        )}
 
         {loading ? (
           <p role="status">Loading borrowing requests...</p>

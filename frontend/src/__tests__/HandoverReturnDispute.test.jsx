@@ -3,6 +3,8 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BorrowingRequestCard from "../components/BorrowingRequestCard";
 import AdminDashboard from "../pages/AdminDashboard";
+import IncomingRequests from "../pages/IncomingRequests";
+import OutgoingRequests from "../pages/OutgoingRequests";
 import api from "../services/api";
 
 vi.mock("../context/AuthContext", () => ({
@@ -199,5 +201,224 @@ describe("Handover, Return, and Dispute UI", () => {
     });
 
     expect(screen.getByText("Finalized")).toBeInTheDocument();
+  });
+});
+
+describe("MVP action error regressions", () => {
+  const request = {
+    requestId: 71,
+    equipmentId: 21,
+    equipmentTitle: "Regression Test Calculator",
+    borrowerName: "Alice",
+    ownerName: "Bob",
+    status: "HandedOver",
+    requestedDurationDays: 7,
+    approvedDurationDays: 7,
+    requestedAt: "2026-12-01T12:00:00Z",
+    disputeStatus: "None",
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("keeps disputes visible when the active admin tab is clicked again", async () => {
+    api.get.mockImplementation((url) => {
+      if (url === "/admin/dashboard") {
+        return Promise.resolve({
+          data: {
+            totalUsers: 2,
+            activeUsers: 2,
+            suspendedUsers: 0,
+            unverifiedUsers: 0,
+            studentCount: 1,
+            adminCount: 1,
+          },
+        });
+      }
+
+      if (url === "/admin/users") {
+        return Promise.resolve({
+          data: {
+            items: [],
+            totalCount: 0,
+            page: 1,
+            pageSize: 10,
+            totalPages: 1,
+          },
+        });
+      }
+
+      if (url === "/admin/disputes") {
+        return Promise.resolve({
+          data: [{
+            ...request,
+            disputeStatus: "Open",
+            disputeReason: "Return delayed.",
+          }],
+        });
+      }
+
+      return Promise.resolve({ data: {} });
+    });
+
+    render(
+      <MemoryRouter>
+        <AdminDashboard />
+      </MemoryRouter>
+    );
+
+    const tab = screen.getByRole("tab", {
+      name: "Return Disputes",
+    });
+
+    fireEvent.click(tab);
+
+    await screen.findByText(request.equipmentTitle);
+
+    fireEvent.click(tab);
+
+    expect(
+      screen.getByText(request.equipmentTitle)
+    ).toBeInTheDocument();
+
+    expect(
+      api.get.mock.calls.filter(
+        ([url]) => url === "/admin/disputes"
+      )
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    ["incoming", IncomingRequests],
+    ["outgoing", OutgoingRequests],
+  ])("preserves the %s request list after a failed dispute", async (_, Page) => {
+    api.get.mockResolvedValue({ data: [request] });
+    api.post.mockRejectedValue(new Error("Request failed"));
+
+    render(
+      <MemoryRouter>
+        <Page connected />
+      </MemoryRouter>
+    );
+
+    await screen.findByText(request.equipmentTitle);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Report Dispute" })
+    );
+
+    fireEvent.change(screen.getByLabelText("Describe the issue"), {
+      target: { value: "Equipment has not been returned." },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Submit Dispute" })
+    );
+
+    await screen.findByRole("alert");
+
+    expect(
+      screen.getByText(request.equipmentTitle)
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByLabelText("Describe the issue")
+    ).toHaveValue("Equipment has not been returned.");
+
+    expect(
+      screen.getByRole("button", { name: "Submit Dispute" })
+    ).toBeEnabled();
+  });
+
+  it("preserves the dispute reason when submission reports failure", async () => {
+    const onOpenDispute = vi.fn().mockResolvedValue(false);
+
+    render(
+      <MemoryRouter>
+        <BorrowingRequestCard
+          request={request}
+          onOpenDispute={onOpenDispute}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Report Dispute" })
+    );
+
+    fireEvent.change(screen.getByLabelText("Describe the issue"), {
+      target: { value: "Equipment damaged." },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Submit Dispute" })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Submit Dispute" })
+      ).toBeEnabled();
+    });
+
+    expect(onOpenDispute).toHaveBeenCalledWith(
+      71,
+      "Equipment damaged."
+    );
+
+    expect(
+      screen.getByLabelText("Describe the issue")
+    ).toHaveValue("Equipment damaged.");
+  });
+
+  it("closes the dispute form after a successful retry", async () => {
+    const onOpenDispute = vi.fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(undefined);
+
+    render(
+      <MemoryRouter>
+        <BorrowingRequestCard
+          request={request}
+          onOpenDispute={onOpenDispute}
+        />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Report Dispute" })
+    );
+
+    fireEvent.change(screen.getByLabelText("Describe the issue"), {
+      target: { value: "Equipment damaged." },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Submit Dispute" })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Submit Dispute" })
+      ).toBeEnabled();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Submit Dispute" })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.queryByLabelText("Describe the issue")
+      ).not.toBeInTheDocument();
+    });
+
+    expect(onOpenDispute).toHaveBeenCalledTimes(2);
+
+    expect(onOpenDispute).toHaveBeenNthCalledWith(
+      2,
+      71,
+      "Equipment damaged."
+    );
   });
 });
