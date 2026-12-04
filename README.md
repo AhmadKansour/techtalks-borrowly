@@ -70,21 +70,31 @@ techtalks-borrowly/
 - Automated backend and frontend testing.
 - Docker configuration and continuous integration.
 
-### In Progress
+- Equipment listing frontend and API integration.
+- Equipment editing and soft removal from the frontend.
+- Borrowing request submission and cancellation.
+- Incoming and outgoing borrowing request management.
+- Owner approval and rejection workflows.
+- Duplicate pending request and double-booking prevention.
+- Dual-party handover confirmation.
+- Dual-party return confirmation.
+- Automatic equipment availability transitions.
+- Return dispute reporting.
+- Administrator dispute resolution and return finalization.
+- Optimistic concurrency protection for borrowing lifecycle updates.
 
-- Equipment listing frontend.
-- Equipment frontend and backend integration.
+### Remaining Verification and Final Delivery
 
-### Planned MVP Features
+- Google OAuth end-to-end verification.
+- Full Docker Compose runtime verification.
+- Targeted equipment editing and removal manual verification.
+- Concurrent equipment removal versus borrowing approval hardening.
+- Final security and authorization review.
+- Responsive usability verification.
+- Deployment preparation and final project acceptance.
 
-- Borrowing requests.
-- Owner approval and rejection.
-- Prevention of overlapping approved bookings.
-- Handover confirmation.
-- Equipment return tracking.
-- Availability status updates.
-- Equipment image management.
-- Final integration testing and deployment preparation.
+Equipment image management is not implemented and remains
+subject to final scope review.
 
 Payments, delivery, in-app chat, reviews, and native mobile
 applications are outside the MVP scope.
@@ -421,8 +431,72 @@ active borrowing restrictions.
 The frontend should include the latest RowVersion when
 updating equipment to support concurrency protection.
 
-Equipment image management and borrowing workflows
-are not yet implemented.
+Equipment image management is not yet implemented.
+
+## Borrowing API
+
+Borrowing endpoints require Student authentication.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | /api/v1/borrowing-requests | Submit a borrowing request |
+| GET | /api/v1/borrowing-requests/outgoing | List outgoing requests |
+| GET | /api/v1/borrowing-requests/incoming | List incoming requests |
+| POST | /api/v1/borrowing-requests/{id}/approve | Approve a request |
+| POST | /api/v1/borrowing-requests/{id}/reject | Reject a request |
+| POST | /api/v1/borrowing-requests/{id}/cancel | Cancel a request |
+| POST | /api/v1/borrowing-requests/{id}/handover/confirm | Confirm handover |
+| POST | /api/v1/borrowing-requests/{id}/return/confirm | Confirm return |
+| POST | /api/v1/borrowing-requests/{id}/dispute | Open a return dispute |
+
+### Administrator Dispute API
+
+These endpoints require Administrator authorization.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | /api/admin/disputes | List disputed requests |
+| POST | /api/admin/disputes/{requestId}/resolve | Resolve a dispute |
+| POST | /api/admin/disputes/{requestId}/finalize | Finalize a resolved return |
+
+### Borrowing Lifecycle
+
+A request begins in Pending status. The equipment owner
+can approve or reject it, and the borrower can cancel
+an eligible request.
+
+The successful borrowing lifecycle is:
+
+Pending -> Approved -> HandedOver -> Returned
+
+Both participants must confirm handover before equipment
+becomes OnLoan. Both must confirm return before equipment
+becomes Available again, unless an administrator finalizes
+a disputed return.
+
+An approved request reserves the equipment against another
+approval, even before physical handover.
+
+### Business Rules
+
+- Borrowing and approval durations must be between 1 and 90 days.
+- Students cannot borrow their own equipment.
+- Duplicate pending requests for the same borrower and equipment
+  are prevented by a filtered unique database index.
+- Only one active approved or handed-over borrowing is permitted
+  per equipment item.
+- Removed or unavailable equipment cannot be approved.
+- Handover and return confirmations are restricted to participants.
+- Duplicate confirmations are rejected.
+- Open disputes block normal return confirmation.
+- Only administrators can resolve disputes and finalize disputed returns.
+- Conflicting lifecycle updates are rejected with HTTP 409.
+
+Borrowly records disputes but does not guarantee equipment
+recovery, compensation or enforcement of physical exchanges.
+
+See the [MVP Completion Report](docs/MVP_COMPLETION_REPORT.md)
+for implementation details and verification results.
 
 ## Automated Testing
 
@@ -434,6 +508,10 @@ The backend includes:
 - API integration tests.
 - Authentication and authorization tests.
 - Equipment listing tests.
+- Borrowing request and decision tests.
+- Duplicate pending request and double-booking tests.
+- Handover, return and dispute integration tests.
+- Concurrent API and deterministic concurrency regression tests.
 - Database migration and persistence tests.
 
 ### Backend Tests
@@ -456,6 +534,7 @@ or production application database.
 ```powershell
 cd frontend
 npm.cmd ci
+npm.cmd run test
 npm.cmd run lint
 npm.cmd run build
 ```
@@ -480,6 +559,25 @@ Validation performed on November 29, 2026:
 
 These results represent the Sprint 2 validation checkpoint,
 not a guarantee of future build results.
+
+### Sprint 3 Validation
+
+The Sprint 3 borrowing MVP was integrated through PR #15
+and PR #14, with PR #14 merged at commit 47691b6.
+
+| Verification | Result |
+| --- | --- |
+| Backend automated tests | 297 / 297 passed |
+| Frontend automated tests | 163 / 163 passed |
+| Total automated tests | 460 / 460 passed |
+| Manual borrowing lifecycle checks | 90 / 90 passed |
+| Frontend ESLint | Passed |
+| Frontend production build | Passed |
+| Required GitHub CI checks | Passed |
+
+These results represent the verified Sprint 3 integration
+checkpoint. Final runtime, deployment and project acceptance
+verification remain outstanding.
 
 ## Continuous Integration
 
@@ -525,6 +623,8 @@ or private credentials.
 ## Project Documentation
 
 - [Documentation Index](docs/README.md)
+- [MVP Completion Report](docs/MVP_COMPLETION_REPORT.md)
+- [Project Changelog](docs/CHANGELOG.md)
 - [Backend Architecture](docs/backend/ARCHITECTURE.md)
 - [Authentication](docs/backend/AUTHENTICATION.md)
 - [Equipment Listings](docs/backend/EQUIPMENT_LISTINGS.md)

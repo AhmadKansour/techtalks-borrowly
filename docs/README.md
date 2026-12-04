@@ -19,8 +19,9 @@ Welcome to the engineering documentation for **Borrowly** — a university stude
 | **[Frontend Architecture](frontend/ARCHITECTURE.md)** | Frontend Engineers | React 19 routing, `AuthContext`, single-flight Axios token refresh, RBAC guards, theme tokens, and Vitest suite |
 | **[Database Documentation](database/README.md)** | Backend, DBAs | Schema design, ER model, SQL Server setup scripts, database testing, and ADRs (`ADR-001`–`ADR-006`) |
 | **[Testing & Security Audit Report](report_test_backend.md)** | QA, Security, Reviewers | Complete 253-test execution report, 30 security attack tests, 20 threat reviews, bug fixes, and Cobertura coverage |
-| **[Project Changelog](CHANGELOG.md)** | All Stakeholders | Chronological milestone history from Domain Foundation to Authentication & QA |
-| **[Root README Template](README.example.md)** | Maintainers | Drop-in example template for a clean repository root `README.md` |
+| **[MVP Completion Report](MVP_COMPLETION_REPORT.md)** | All Stakeholders | Borrowing lifecycle, concurrency protection, dispute resolution, Sprint 3 verification and remaining acceptance scope |
+| **[Project Changelog](CHANGELOG.md)** | All Stakeholders | Chronological milestone history from Domain Foundation to Borrowing MVP integration |
+| **[Project README](../README.md)** | All Engineers | Project setup, API reference, implemented functionality and verification commands |
 
 ---
 

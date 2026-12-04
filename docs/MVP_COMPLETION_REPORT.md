@@ -1,7 +1,7 @@
 # Borrowly — Full MVP Completion Report
 
-**Branch:** `feature/complete-mvp`  
-**Status:** Implemented and locally verified; PR #14 merge and final acceptance pending.  
+**Branch:** `main` (merged from `feature/complete-mvp`)
+**Status:** Implemented, verified and merged into main through PR #14. Final project acceptance pending.
 
 ---
 
@@ -128,7 +128,7 @@ These scenarios were completed during Sprint 3 manual testing.
 
 ## 7. Remaining Verification and Sprint 4 Scope
 
-- Complete PR #14 review, remote CI verification and merge into main.
+- PR #14 review, remote CI verification and merge into main completed (47691b6).
 - Complete targeted manual equipment edit and removal verification.
 - Verify concurrent equipment removal versus borrowing approval.
 - Verify Google OAuth end to end.
