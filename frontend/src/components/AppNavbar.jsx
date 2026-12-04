@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function AppNavbar() {
@@ -20,12 +20,27 @@ export default function AppNavbar() {
         </Link>
 
         <nav className="app-navbar-links" aria-label="Primary navigation">
-  {user?.role === "Student" && (<Link
-    to="/equipment"
-    className={`nav-link ${location.pathname.startsWith("/equipment") ? "active" : ""}`}
-  >
-    Browse Equipment
-  </Link>)}
+  {user?.role === "Student" && (
+            <>
+              <NavLink to="/equipment" className="nav-link">
+                Browse Equipment
+              </NavLink>
+
+              <NavLink
+                to="/borrowing/outgoing"
+                className="nav-link"
+              >
+                My Borrowing Requests
+              </NavLink>
+
+              <NavLink
+                to="/borrowing/incoming"
+                className="nav-link"
+              >
+                Incoming Requests
+              </NavLink>
+            </>
+          )}
 
   {isAdmin && (
             <Link
