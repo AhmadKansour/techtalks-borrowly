@@ -123,6 +123,146 @@ public sealed class BorrowingRequestsCreateTests(BorrowlyWebApplicationFactory f
         Assert.Contains(created.RequestId.ToString(), response.Headers.Location!.ToString());
     }
 
+    [Fact]
+    public async Task Create_ConcurrentDuplicateRequests_OnlyOneSucceeds()
+    {
+        using var owner = await StudentAsync();
+        using var borrower = await StudentAsync();
+        var equipmentId = await CreateEquipmentAsync(owner.Client, "Books");
+
+        var responses = await Task.WhenAll(
+            borrower.Client.PostAsJsonAsync(Route,
+                new { equipmentId, durationDays = 5 }),
+            borrower.Client.PostAsJsonAsync(Route,
+                new { equipmentId, durationDays = 7 }));
+
+        try
+        {
+            var statuses = responses
+                .Select(r => (int)r.StatusCode)
+                .OrderBy(s => s)
+                .ToArray();
+
+            Assert.Equal(new[] { 201, 409 }, statuses);
+
+            var failed = responses.Single(
+                r => r.StatusCode == HttpStatusCode.Conflict);
+
+            var (status, code, _) =
+                await BorrowlyWebApplicationFactory.ReadErrorAsync(failed);
+
+            Assert.Equal(409, status);
+            Assert.Equal("DUPLICATE_PENDING_REQUEST", code);
+
+            await using var db = factory.CreateDbContext();
+
+            var pendingCount = await db.BorrowingRequests.CountAsync(r =>
+                r.EquipmentId == equipmentId
+                && r.BorrowerId == borrower.Id
+                && r.Status == Borrowly.Domain.Enums.BorrowingStatus.Pending);
+
+            Assert.Equal(1, pendingCount);
+        }
+        finally
+        {
+            foreach (var response in responses)
+                response.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Create_AllowsNewRequestAfterCancellation()
+    {
+        using var owner = await StudentAsync();
+        using var borrower = await StudentAsync();
+        var equipmentId = await CreateEquipmentAsync(owner.Client, "Books");
+
+        var first = await borrower.Client.PostAsJsonAsync(Route,
+            new { equipmentId, durationDays = 5 });
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        var created =
+            (await first.Content.ReadFromJsonAsync<BorrowingResponse>())!;
+
+        var cancelled = await borrower.Client.PostAsync(
+            $"{Route}/{created.RequestId}/cancel", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+
+        var second = await borrower.Client.PostAsJsonAsync(Route,
+            new { equipmentId, durationDays = 7 });
+
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task Create_DatabaseRejectsDuplicatePendingRequest()
+    {
+        using var owner = await StudentAsync();
+        using var borrower = await StudentAsync();
+        var equipmentId = await CreateEquipmentAsync(owner.Client, "Books");
+
+        var first = await borrower.Client.PostAsJsonAsync(Route,
+            new { equipmentId, durationDays = 5 });
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        await using (var db = factory.CreateDbContext())
+        {
+            db.BorrowingRequests.Add(
+                new BorrowingRequest(equipmentId, borrower.Id, 7));
+
+            var unitOfWork =
+                new Borrowly.Infrastructure.Persistence.UnitOfWork(db);
+
+            await Assert.ThrowsAsync<
+                Borrowly.Application.Common.Exceptions.ConflictException>(
+                () => unitOfWork.SaveChangesAsync());
+        }
+
+        await using var verificationDb = factory.CreateDbContext();
+
+        Assert.Equal(1, await verificationDb.BorrowingRequests
+            .CountAsync(r => r.EquipmentId == equipmentId
+                && r.BorrowerId == borrower.Id
+                && r.Status == Borrowly.Domain.Enums.BorrowingStatus.Pending));
+    }
+
+    [Fact]
+    public async Task Incoming_ReturnsOnlyRequestsForAuthenticatedOwner()
+    {
+        using var ownerA = await StudentAsync();
+        using var ownerB = await StudentAsync();
+        using var borrower = await StudentAsync();
+
+        var equipmentA = await CreateEquipmentAsync(ownerA.Client, "Books");
+        var equipmentB = await CreateEquipmentAsync(ownerB.Client, "Books");
+
+        var first = await borrower.Client.PostAsJsonAsync(Route,
+            new { equipmentId = equipmentA, durationDays = 5 });
+
+        var second = await borrower.Client.PostAsJsonAsync(Route,
+            new { equipmentId = equipmentB, durationDays = 5 });
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+
+        var incomingA = await ownerA.Client
+            .GetFromJsonAsync<List<BorrowingResponse>>($"{Route}/incoming");
+
+        var incomingB = await ownerB.Client
+            .GetFromJsonAsync<List<BorrowingResponse>>($"{Route}/incoming");
+
+        Assert.Equal(equipmentA, Assert.Single(incomingA!).EquipmentId);
+        Assert.Equal(equipmentB, Assert.Single(incomingB!).EquipmentId);
+
+        var borrowerIncoming = await borrower.Client
+            .GetFromJsonAsync<List<BorrowingResponse>>($"{Route}/incoming");
+
+        Assert.Empty(borrowerIncoming!);
+    }
+
     private async Task<Session> StudentAsync()
     {
         using var anonymous = factory.CreateClient();

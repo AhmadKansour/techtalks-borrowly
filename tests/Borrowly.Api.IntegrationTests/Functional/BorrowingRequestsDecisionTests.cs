@@ -92,6 +92,87 @@ public sealed class BorrowingRequestsDecisionTests(BorrowlyWebApplicationFactory
         Assert.Equal("BORROWING_NOT_PENDING", code);
     }
 
+    [Fact]
+    public async Task Approve_RejectsUnavailableEquipment()
+    {
+        var (owner, borrower, requestId) = await SetupPendingRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        await using (var db = factory.CreateDbContext())
+        {
+            var request = await db.BorrowingRequests
+                .Include(r => r.Equipment)
+                .SingleAsync(r => r.RequestId == requestId);
+
+            request.Equipment.MarkAsOnLoan();
+            await db.SaveChangesAsync();
+        }
+
+        var response = await owner.Client.PostAsJsonAsync(
+            $"{Route}/{requestId}/approve",
+            new { approvedDurationDays = 5 });
+
+        var (status, code, _) =
+            await BorrowlyWebApplicationFactory.ReadErrorAsync(response);
+
+        Assert.Equal(409, status);
+        Assert.Equal("EQUIPMENT_UNAVAILABLE", code);
+
+        await using var verificationDb = factory.CreateDbContext();
+
+        var persisted = await verificationDb.BorrowingRequests
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal(
+            Borrowly.Domain.Enums.BorrowingStatus.Pending,
+            persisted.Status);
+    }
+
+    [Fact]
+    public async Task Approve_RejectsRemovedEquipment()
+    {
+        var (owner, borrower, requestId) = await SetupPendingRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        int equipmentId;
+
+        await using (var db = factory.CreateDbContext())
+        {
+            equipmentId = await db.BorrowingRequests
+                .Where(r => r.RequestId == requestId)
+                .Select(r => r.EquipmentId)
+                .SingleAsync();
+        }
+
+        var removed = await owner.Client.DeleteAsync(
+            $"{EquipmentRoute}/{equipmentId}");
+
+        removed.EnsureSuccessStatusCode();
+
+        var response = await owner.Client.PostAsJsonAsync(
+            $"{Route}/{requestId}/approve",
+            new { approvedDurationDays = 5 });
+
+        var (status, code, _) =
+            await BorrowlyWebApplicationFactory.ReadErrorAsync(response);
+
+        Assert.Equal(409, status);
+        Assert.Equal("EQUIPMENT_UNAVAILABLE", code);
+
+        await using var verificationDb = factory.CreateDbContext();
+
+        var persisted = await verificationDb.BorrowingRequests
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal(
+            Borrowly.Domain.Enums.BorrowingStatus.Pending,
+            persisted.Status);
+    }
+
     // ===================== REJECT =====================
 
     [Fact]

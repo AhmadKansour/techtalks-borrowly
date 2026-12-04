@@ -415,7 +415,7 @@ describe("Borrowing Decision Workflow", () => {
       .toHaveValue(10);
   });
 
-  it.each(["", "0", "-5", "1.5", "2147483648"])(
+  it.each(["", "0", "-5", "1.5", "91"])(
     "prevents reviewing invalid duration %s",
     duration => {
       renderCard({ direction: "incoming" });
