@@ -4,6 +4,9 @@ using Borrowly.Api.IntegrationTests.Fixtures;
 using Borrowly.Application.DTOs.Borrowing;
 using Borrowly.Application.DTOs.Equipment;
 using Microsoft.EntityFrameworkCore;
+using Borrowly.Infrastructure.Persistence;
+using Borrowly.Domain.Entities;
+using Borrowly.Application.Common.Exceptions;
 
 namespace Borrowly.Api.IntegrationTests.Functional;
 
@@ -163,6 +166,372 @@ public sealed class HandoverReturnAndDisputeTests(BorrowlyWebApplicationFactory 
         Assert.Equal("Available", finalized.EquipmentAvailabilityStatus);
         Assert.NotNull(finalized.ReturnCompletedAt);
         Assert.NotNull(finalized.FinalizedByAdminId);
+    }
+
+    [Fact]
+    public async Task ConcurrentHandover_PreservesBothConfirmationsAfterRetry()
+    {
+        var (owner, borrower, _, requestId) =
+            await SetupApprovedRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        var route = $"{BorrowingRoute}/{requestId}/handover/confirm";
+
+        var responses = await Task.WhenAll(
+            owner.Client.PostAsync(route, null),
+            borrower.Client.PostAsync(route, null));
+
+        Assert.All(responses, response =>
+            Assert.Contains(response.StatusCode, new[]
+            {
+                HttpStatusCode.OK,
+                HttpStatusCode.Conflict
+            }));
+
+        Assert.Contains(responses,
+            response => response.StatusCode == HttpStatusCode.OK);
+
+        if (responses[0].StatusCode == HttpStatusCode.Conflict)
+        {
+            Assert.Equal(HttpStatusCode.OK,
+                (await owner.Client.PostAsync(route, null)).StatusCode);
+        }
+
+        if (responses[1].StatusCode == HttpStatusCode.Conflict)
+        {
+            Assert.Equal(HttpStatusCode.OK,
+                (await borrower.Client.PostAsync(route, null)).StatusCode);
+        }
+
+        await using var db = factory.CreateDbContext();
+
+        var persisted = await db.BorrowingRequests
+            .AsNoTracking()
+            .Include(r => r.HandoverRecord)
+            .Include(r => r.Equipment)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal("HandedOver", persisted.Status.ToString());
+        Assert.Equal("OnLoan",
+            persisted.Equipment.AvailabilityStatus.ToString());
+
+        Assert.NotNull(persisted.HandoverRecord);
+        Assert.NotNull(persisted.HandoverRecord!.OwnerConfirmedAt);
+        Assert.NotNull(persisted.HandoverRecord.BorrowerConfirmedAt);
+        Assert.NotNull(persisted.HandoverRecord.CompletedAt);
+    }
+
+    [Fact]
+    public async Task ConcurrentReturn_PreservesBothConfirmationsAfterRetry()
+    {
+        var (owner, borrower, _, requestId) =
+            await SetupHandedOverRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        var route = $"{BorrowingRoute}/{requestId}/return/confirm";
+
+        var responses = await Task.WhenAll(
+            owner.Client.PostAsync(route, null),
+            borrower.Client.PostAsync(route, null));
+
+        Assert.All(responses, response =>
+            Assert.Contains(response.StatusCode, new[]
+            {
+                HttpStatusCode.OK,
+                HttpStatusCode.Conflict
+            }));
+
+        Assert.Contains(responses,
+            response => response.StatusCode == HttpStatusCode.OK);
+
+        if (responses[0].StatusCode == HttpStatusCode.Conflict)
+        {
+            Assert.Equal(HttpStatusCode.OK,
+                (await owner.Client.PostAsync(route, null)).StatusCode);
+        }
+
+        if (responses[1].StatusCode == HttpStatusCode.Conflict)
+        {
+            Assert.Equal(HttpStatusCode.OK,
+                (await borrower.Client.PostAsync(route, null)).StatusCode);
+        }
+
+        await using var db = factory.CreateDbContext();
+
+        var persisted = await db.BorrowingRequests
+            .AsNoTracking()
+            .Include(r => r.ReturnRecord)
+            .Include(r => r.Equipment)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal("Returned", persisted.Status.ToString());
+        Assert.Equal("Available",
+            persisted.Equipment.AvailabilityStatus.ToString());
+
+        Assert.NotNull(persisted.ReturnRecord);
+        Assert.NotNull(persisted.ReturnRecord!.OwnerConfirmedAt);
+        Assert.NotNull(persisted.ReturnRecord.BorrowerConfirmedAt);
+        Assert.NotNull(persisted.ReturnRecord.CompletedAt);
+    }
+
+    [Fact]
+    public async Task ConcurrentDisputes_OnlyOneSubmissionSucceeds()
+    {
+        var (owner, borrower, _, requestId) =
+            await SetupHandedOverRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        var route = $"{BorrowingRoute}/{requestId}/dispute";
+
+        var responses = await Task.WhenAll(
+            owner.Client.PostAsJsonAsync(route,
+                new { reason = "Owner reported damage." }),
+            borrower.Client.PostAsJsonAsync(route,
+                new { reason = "Borrower reported an issue." }));
+
+        Assert.Single(responses,
+            response => response.StatusCode == HttpStatusCode.OK);
+
+        Assert.Single(responses,
+            response => response.StatusCode == HttpStatusCode.Conflict);
+
+        await using var db = factory.CreateDbContext();
+
+        var persisted = await db.BorrowingRequests
+            .AsNoTracking()
+            .Include(r => r.ReturnRecord)
+            .Include(r => r.Equipment)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal("HandedOver", persisted.Status.ToString());
+        Assert.Equal("OnLoan",
+            persisted.Equipment.AvailabilityStatus.ToString());
+
+        Assert.NotNull(persisted.ReturnRecord);
+        Assert.Equal("Open",
+            persisted.ReturnRecord!.DisputeStatus.ToString());
+
+        var expectedReason =
+            responses[0].StatusCode == HttpStatusCode.OK
+                ? "Owner reported damage."
+                : "Borrower reported an issue.";
+
+        Assert.Equal(expectedReason,
+            persisted.ReturnRecord.DisputeReason);
+
+        Assert.Null(persisted.ReturnRecord.CompletedAt);
+    }
+
+    [Fact]
+    public async Task ConcurrentFinalReturnAndDispute_CannotBothSucceed()
+    {
+        var (owner, borrower, _, requestId) =
+            await SetupHandedOverRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        var returnRoute =
+            $"{BorrowingRoute}/{requestId}/return/confirm";
+
+        var disputeRoute =
+            $"{BorrowingRoute}/{requestId}/dispute";
+
+        // Establish the first return confirmation.
+        Assert.Equal(HttpStatusCode.OK,
+            (await owner.Client.PostAsync(returnRoute, null)).StatusCode);
+
+        // Race the final confirmation against a dispute.
+        var responses = await Task.WhenAll(
+            borrower.Client.PostAsync(returnRoute, null),
+            owner.Client.PostAsJsonAsync(disputeRoute,
+                new { reason = "Equipment condition disputed." }));
+
+        Assert.Single(responses,
+            response => response.StatusCode == HttpStatusCode.OK);
+
+        Assert.Single(responses,
+            response => response.StatusCode == HttpStatusCode.Conflict);
+
+        await using var db = factory.CreateDbContext();
+
+        var persisted = await db.BorrowingRequests
+            .AsNoTracking()
+            .Include(r => r.ReturnRecord)
+            .Include(r => r.Equipment)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.NotNull(persisted.ReturnRecord);
+
+        if (responses[0].StatusCode == HttpStatusCode.OK)
+        {
+            Assert.Equal("Returned", persisted.Status.ToString());
+            Assert.Equal("Available",
+                persisted.Equipment.AvailabilityStatus.ToString());
+
+            Assert.Equal("None",
+                persisted.ReturnRecord!.DisputeStatus.ToString());
+
+            Assert.NotNull(persisted.ReturnRecord.CompletedAt);
+        }
+        else
+        {
+            Assert.Equal("HandedOver", persisted.Status.ToString());
+            Assert.Equal("OnLoan",
+                persisted.Equipment.AvailabilityStatus.ToString());
+
+            Assert.Equal("Open",
+                persisted.ReturnRecord!.DisputeStatus.ToString());
+
+            Assert.Null(persisted.ReturnRecord.CompletedAt);
+            Assert.Null(persisted.ReturnRecord.BorrowerConfirmedAt);
+
+            Assert.Equal(HttpStatusCode.Conflict,
+                (await borrower.Client.PostAsync(
+                    returnRoute, null)).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task StaleHandover_CannotInsertConflictingRecord()
+    {
+        var (owner, borrower, _, requestId) =
+            await SetupApprovedRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        await using var firstDb = factory.CreateDbContext();
+        await using var staleDb = factory.CreateDbContext();
+
+        var firstRequest = await firstDb.BorrowingRequests
+            .SingleAsync(r => r.RequestId == requestId);
+
+        var staleRequest = await staleDb.BorrowingRequests
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal(firstRequest.RowVersion,
+            staleRequest.RowVersion);
+
+        var originalVersion = firstRequest.RowVersion.ToArray();
+
+        var firstRecord = new HandoverRecord(requestId);
+        firstRecord.ConfirmByOwner();
+
+        var staleRecord = new HandoverRecord(requestId);
+        staleRecord.ConfirmByBorrower();
+
+        firstDb.Add(firstRecord);
+        staleDb.Add(staleRecord);
+
+        await new UnitOfWork(firstDb).SaveChangesAsync();
+
+        Assert.False(originalVersion.SequenceEqual(
+            firstRequest.RowVersion));
+
+        var exception = await Record.ExceptionAsync(async () =>
+        {
+            await new UnitOfWork(staleDb).SaveChangesAsync();
+        });
+
+        Assert.True(
+            exception is DbUpdateConcurrencyException
+                or ConflictException,
+            $"Expected concurrency conflict, received: {exception}");
+
+        await using var verificationDb =
+            factory.CreateDbContext();
+
+        var persisted = await verificationDb.BorrowingRequests
+            .AsNoTracking()
+            .Include(r => r.HandoverRecord)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal("Approved", persisted.Status.ToString());
+        Assert.NotNull(persisted.HandoverRecord);
+        Assert.NotNull(persisted.HandoverRecord!.OwnerConfirmedAt);
+        Assert.Null(persisted.HandoverRecord.BorrowerConfirmedAt);
+        Assert.Null(persisted.HandoverRecord.CompletedAt);
+    }
+
+    [Fact]
+    public async Task StaleReturn_CannotBypassNewlyOpenedDispute()
+    {
+        var (owner, borrower, _, requestId) =
+            await SetupHandedOverRequestAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+
+        var route = $"{BorrowingRoute}/{requestId}/return/confirm";
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await owner.Client.PostAsync(route, null)).StatusCode);
+
+        await using var firstDb = factory.CreateDbContext();
+        await using var staleDb = factory.CreateDbContext();
+
+        var firstRequest = await firstDb.BorrowingRequests
+            .Include(r => r.ReturnRecord)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        var staleRequest = await staleDb.BorrowingRequests
+            .Include(r => r.ReturnRecord)
+            .Include(r => r.Equipment)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal(firstRequest.RowVersion,
+            staleRequest.RowVersion);
+
+        var originalVersion = firstRequest.RowVersion.ToArray();
+
+        firstRequest.ReturnRecord!.OpenDispute(
+            "Equipment condition disputed.");
+
+        staleRequest.ReturnRecord!.ConfirmByBorrower();
+        staleRequest.MarkAsReturned();
+        staleRequest.Equipment.MarkAsAvailable();
+
+        await new UnitOfWork(firstDb).SaveChangesAsync();
+
+        Assert.False(originalVersion.SequenceEqual(
+            firstRequest.RowVersion));
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            async () =>
+            {
+                await new UnitOfWork(staleDb).SaveChangesAsync();
+            });
+
+        await using var verificationDb =
+            factory.CreateDbContext();
+
+        var persisted = await verificationDb.BorrowingRequests
+            .AsNoTracking()
+            .Include(r => r.ReturnRecord)
+            .Include(r => r.Equipment)
+            .SingleAsync(r => r.RequestId == requestId);
+
+        Assert.Equal("HandedOver", persisted.Status.ToString());
+        Assert.Equal("OnLoan",
+            persisted.Equipment.AvailabilityStatus.ToString());
+
+        Assert.NotNull(persisted.ReturnRecord);
+        Assert.Equal("Open",
+            persisted.ReturnRecord!.DisputeStatus.ToString());
+
+        Assert.Equal("Equipment condition disputed.",
+            persisted.ReturnRecord.DisputeReason);
+
+        Assert.NotNull(persisted.ReturnRecord.OwnerConfirmedAt);
+        Assert.Null(persisted.ReturnRecord.BorrowerConfirmedAt);
+        Assert.Null(persisted.ReturnRecord.CompletedAt);
     }
 
     private async Task<(Session owner, Session borrower, int equipmentId, int requestId, Session outsider)>
