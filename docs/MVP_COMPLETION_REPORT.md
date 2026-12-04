@@ -1,13 +1,13 @@
 # Borrowly — Full MVP Completion Report
 
 **Branch:** `feature/complete-mvp`  
-**Status:** Complete (Not merged into `main`)  
+**Status:** Implemented and locally verified; PR #14 merge and final acceptance pending.  
 
 ---
 
 ## 1. Executive Summary
 
-Borrowly's end-to-end campus equipment borrowing MVP is now complete across the Domain, Application, Infrastructure, API, React Frontend, Automated Tests, and Documentation layers.
+Borrowly's end-to-end campus equipment borrowing MVP has been implemented across the Domain, Application, Infrastructure, API, React Frontend, Automated Tests, and Documentation layers.
 
 Students can register (email OTP or Google OAuth), list and manage equipment, submit borrowing requests, approve/reject/cancel requests, execute **dual-party handover confirmation**, execute **dual-party return confirmation**, report **return disputes**, and have **administrators** resolve disputes and finalize returns to restore equipment availability.
 
@@ -22,7 +22,9 @@ Students can register (email OTP or Google OAuth), list and manage equipment, su
    - Create (`POST /api/v1/equipment`), edit (`PUT /api/v1/equipment/{id}`), and soft-remove (`DELETE /api/v1/equipment/{id}`) own equipment from `EquipmentDetails.jsx` and `CreateEquipment.jsx`.
 3. **Borrowing Request & Decision**
    - Student submits borrowing request (`POST /api/v1/borrowing-requests`), views outgoing/incoming requests, and Owner approves (`POST .../approve`) or rejects (`POST .../reject`), or Borrower cancels (`POST .../cancel`).
-   - SQL Server filtered unique index prevents concurrent approvals on the same equipment (`409 Conflict`).
+   - SQL Server filtered unique indexes prevent multiple active borrowings for the same equipment and duplicate pending requests from the same borrower (`409 Conflict`).
+   - Borrowing requests and approvals enforce a maximum duration of 90 days.
+   - Approval rejects equipment that has been removed or is unavailable.
 4. **Dual-Party Handover Confirmation**
    - Endpoint: `POST /api/v1/borrowing-requests/{id}/handover/confirm`
    - Either Borrower or Owner confirms first (`HandoverRecord.ConfirmByBorrower()` / `ConfirmByOwner()`).
@@ -44,6 +46,7 @@ Students can register (email OTP or Google OAuth), list and manage equipment, su
 ## 3. Key Files Added or Updated
 
 ### Backend
+- `backend/Borrowly.Infrastructure/Persistence/UnitOfWork.cs` (lifecycle concurrency protection and conflict handling)
 - `backend/Borrowly.Application/DTOs/Borrowing/BorrowingResponse.cs` (nullable handover/return/dispute fields)
 - `backend/Borrowly.Application/DTOs/Borrowing/OpenDisputeRequest.cs`
 - `backend/Borrowly.Application/DTOs/Borrowing/ResolveDisputeRequest.cs`
@@ -76,11 +79,64 @@ Students can register (email OTP or Google OAuth), list and manage equipment, su
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend Domain Tests | `dotnet test Borrowly.slnx --configuration Release` | **146 / 146 passed** |
-| Backend Application Tests | `dotnet test Borrowly.slnx --configuration Release` | **10 / 10 passed** |
-| Backend Infrastructure Tests | `dotnet test Borrowly.slnx --configuration Release` | **15 / 15 passed** |
-| Backend API Integration Tests (SQL Server) | `dotnet test Borrowly.slnx --configuration Release` | **114 / 114 passed** |
-| **Total Backend** | `dotnet test Borrowly.slnx --configuration Release` | **285 / 285 passed** |
-| Frontend Vitest Suite | `npm test -- --run` | **158 / 158 passed** (13 / 13 files) |
-| Frontend ESLint | `npm run lint` | **0 errors, 0 warnings** |
-| Frontend Production Build | `npm run build` | **Succeeded** |
+| Backend API Integration Tests (SQL Server) | `dotnet test Borrowly.slnx` | **126 / 126 passed** |
+| Lifecycle Integration Tests (included above) | `dotnet test tests/Borrowly.Api.IntegrationTests --filter "FullyQualifiedName~HandoverReturnAndDisputeTests"` | **10 / 10 passed in full suite** |
+| **Total Backend** | `dotnet test Borrowly.slnx --logger "console;verbosity=minimal"` | **297 / 297 passed** |
+| Frontend Vitest Suite | `npm.cmd --prefix frontend run test` | **163 / 163 passed** (13 / 13 files) |
+| Frontend ESLint | `npm.cmd --prefix frontend run lint` | **Passed** |
+| Frontend Production Build | `npm.cmd --prefix frontend run build` | **Succeeded** |
+| **Total Automated Tests** | Backend and frontend suites | **460 / 460 passed** |
+
+Two existing xUnit2031 analyzer warnings remain non-blocking.
+
+---
+
+## 5. Sprint 3 Integration and Hardening
+
+### Backend
+
+- Prevented duplicate pending borrowing requests using a filtered unique database index.
+- Preserved database-level protection against concurrent borrowing approvals.
+- Extended borrowing request RowVersion protection to handover and return record mutations.
+- Converted conflicting lifecycle record insertions into controlled HTTP 409 responses.
+- Added four concurrent API regression tests and two deterministic stale-version tests.
+- Verified persisted database state and rollback behavior after rejected operations.
+
+### Frontend
+
+- Fixed the loading regression when clicking the active admin disputes tab.
+- Preserved borrowing request lists when dispute submission fails.
+- Preserved dispute form input and enabled retry after failed submissions.
+- Added five frontend regression tests.
+
+---
+
+## 6. Manual End-to-End Verification
+
+| Workflow | Result |
+| --- | --- |
+| Borrowing request submission | 12 / 12 passed |
+| Owner approval and rejection | 22 / 22 passed |
+| Double-booking prevention | 17 / 17 passed |
+| Handover and return lifecycle | 17 / 17 passed |
+| Dispute reporting and admin resolution | 22 / 22 passed |
+| **Total** | **90 / 90 passed** |
+
+These scenarios were completed during Sprint 3 manual testing.
+
+---
+
+## 7. Remaining Verification and Sprint 4 Scope
+
+- Complete PR #14 review, remote CI verification and merge into main.
+- Complete targeted manual equipment edit and removal verification.
+- Verify concurrent equipment removal versus borrowing approval.
+- Verify Google OAuth end to end.
+- Verify the complete Docker Compose runtime.
+- Complete final security, authorization and responsive usability reviews.
+- Validate deployment readiness and database migrations.
+- Finalize project documentation, demo and internship submission.
+
+The current results establish local verification of the tested functionality. They do not constitute production deployment or final project acceptance.
+
+Payments, delivery, chat, reviews and native mobile applications remain outside the approved MVP scope.
