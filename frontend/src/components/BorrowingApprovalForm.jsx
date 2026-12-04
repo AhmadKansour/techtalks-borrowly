@@ -8,7 +8,8 @@ import {
 export default function BorrowingApprovalForm({
   equipmentTitle,
   requestedDurationDays,
-  onCancel
+  onCancel,
+  onConfirm,
 }) {
   const inputId = useId();
   const errorId = `${inputId}-error`;
@@ -39,6 +40,7 @@ export default function BorrowingApprovalForm({
         equipmentTitle={equipmentTitle}
         approvedDurationDays={Number(duration)}
         onBack={() => setReviewing(false)}
+        onConfirm={onConfirm ? () => onConfirm(Number(duration)) : undefined}
       />
     );
   }

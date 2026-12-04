@@ -15,6 +15,7 @@ export default function EquipmentDetails() {
 function EquipmentDetailsContent({ id }) {
   const { user } = useAuth();
   const [requestFormOpen, setRequestFormOpen] = useState(false);
+  const [requestSuccess, setRequestSuccess] = useState("");
 
   const [result, setResult] = useState(null);
 
@@ -113,9 +114,21 @@ function EquipmentDetailsContent({ id }) {
                 {requestFormOpen && (
                   <BorrowingRequestForm
                     key={`${user.userId}:${equipment.equipmentId}`}
+                    equipmentId={equipment.equipmentId}
                     equipmentTitle={equipment.title}
                     onCancel={() => setRequestFormOpen(false)}
+                    onSuccess={() => {
+                      setRequestFormOpen(false);
+                      setRequestSuccess("Borrowing request submitted! The owner will review it shortly.");
+                    }}
                   />
+                )}
+
+                {requestSuccess && (
+                  <p role="status" className="auth-success" style={{ marginTop: "12px" }}>
+                    {requestSuccess}{" "}
+                    <Link to="/borrowing/outgoing">View My Borrowing Requests</Link>
+                  </p>
                 )}
               </>
             )}

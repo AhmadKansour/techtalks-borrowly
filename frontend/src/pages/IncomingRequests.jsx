@@ -1,13 +1,67 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
 import BorrowingRequestCard from "../components/BorrowingRequestCard";
+import { extractApiError } from "../services/api";
+import {
+  approveBorrowingRequest,
+  getIncomingBorrowingRequests,
+  rejectBorrowingRequest,
+} from "../services/borrowing";
 
 export default function IncomingRequests({
-  requests = [],
-  loading = false,
-  error = "",
-  connected = false
+  requests: controlledRequests,
+  loading: controlledLoading = false,
+  error: controlledError = "",
+  connected = false,
 }) {
+  const isControlled = controlledRequests !== undefined || Boolean(controlledError) || controlledLoading;
+  const shouldFetch = connected && !isControlled;
+
+  const [fetchedRequests, setFetchedRequests] = useState([]);
+  const [fetchLoading, setFetchLoading] = useState(shouldFetch);
+  const [fetchError, setFetchError] = useState("");
+
+  useEffect(() => {
+    if (!shouldFetch) return;
+
+    let active = true;
+    getIncomingBorrowingRequests()
+      .then((data) => {
+        if (active) setFetchedRequests(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) {
+          setFetchError(extractApiError(err, "Unable to retrieve incoming requests.").message);
+        }
+      })
+      .finally(() => {
+        if (active) setFetchLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [shouldFetch]);
+
+  async function handleApprove(requestId, approvedDurationDays) {
+    const updated = await approveBorrowingRequest(requestId, approvedDurationDays);
+    setFetchedRequests((prev) =>
+      prev.map((item) => (item.requestId === requestId ? updated : item))
+    );
+  }
+
+  async function handleReject(requestId) {
+    const updated = await rejectBorrowingRequest(requestId);
+    setFetchedRequests((prev) =>
+      prev.map((item) => (item.requestId === requestId ? updated : item))
+    );
+  }
+
+  const requests = controlledRequests ?? fetchedRequests;
+  const loading = isControlled ? controlledLoading : fetchLoading;
+  const error = controlledError || fetchError;
+
   return (
     <>
       <AppNavbar />
@@ -60,6 +114,8 @@ export default function IncomingRequests({
                 key={request.requestId}
                 request={request}
                 direction="incoming"
+                onApprove={shouldFetch ? handleApprove : undefined}
+                onReject={shouldFetch ? handleReject : undefined}
               />
             ))}
           </div>

@@ -85,7 +85,7 @@ export default function App() {
             path="/borrowing/outgoing"
             element={
               <ProtectedRoute requireStudent>
-                <OutgoingRequests />
+                <OutgoingRequests connected />
               </ProtectedRoute>
             }
           />
@@ -93,7 +93,7 @@ export default function App() {
             path="/borrowing/incoming"
             element={
               <ProtectedRoute requireStudent>
-                <IncomingRequests />
+                <IncomingRequests connected />
               </ProtectedRoute>
             }
           />

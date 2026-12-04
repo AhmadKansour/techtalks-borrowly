@@ -40,6 +40,7 @@ public sealed class ExceptionHandlingMiddleware
             ResourceNotFoundException ex => (HttpStatusCode.NotFound, ex.Code, ex.Message),
             DbUpdateConcurrencyException => (HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT",
                 "The requested operation conflicts with another request. Please try again."),
+            DuplicateActiveBorrowingException ex => (HttpStatusCode.Conflict, ex.Code, ex.Message),
             ConflictException ex => (HttpStatusCode.Conflict, ex.Code, ex.Message),
             TooManyRequestsException ex => (HttpStatusCode.TooManyRequests, ex.Code, ex.Message),
             ArgumentException ex => (HttpStatusCode.BadRequest, "VALIDATION_ERROR", ex.Message),

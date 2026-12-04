@@ -1,3 +1,6 @@
+using Borrowly.Application.Common.Exceptions;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Borrowly.Application.Common.Interfaces;
 
 namespace Borrowly.Infrastructure.Persistence;
@@ -11,8 +14,24 @@ public sealed class UnitOfWork : IUnitOfWork
         _dbContext = dbContext;
     }
 
-    public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
-        _dbContext.SaveChangesAsync(ct);
+    public async Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            return await _dbContext.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException sqlEx
+            && (sqlEx.Number == 2601 || sqlEx.Number == 2627)
+            && sqlEx.Message.Contains(
+                "UX_BORROWING_REQUEST_Pending",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ConflictException(
+                "You already have a pending request for this equipment.",
+                "DUPLICATE_PENDING_REQUEST");
+        }
+    }
 
     public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken ct = default)
     {

@@ -76,14 +76,17 @@ public sealed class BorrowingRepository : IBorrowingRepository
     }
 
     private static IQueryable<BorrowingRequest> WithDetails(IQueryable<BorrowingRequest> query)
-        => query
-            .Include(r => r.Equipment)
-            .Include(r => r.Borrower)
-            .Include(r => r.HandoverRecord)
-            .Include(r => r.ReturnRecord);
+    => query
+        .Include(r => r.Equipment).ThenInclude(e => e.Owner)
+        .Include(r => r.Borrower)
+        .Include(r => r.HandoverRecord)
+        .Include(r => r.ReturnRecord);
 
     private static bool IsUniqueViolation(DbUpdateException ex)
         => ex.InnerException is SqlException sqlEx
             && (sqlEx.Number == UniqueIndexViolation
-                || sqlEx.Number == UniqueConstraintViolation);
+                || sqlEx.Number == UniqueConstraintViolation)
+            && sqlEx.Message.Contains(
+                "'IX_BORROWING_REQUEST_EquipmentId'",
+                StringComparison.OrdinalIgnoreCase);
 }

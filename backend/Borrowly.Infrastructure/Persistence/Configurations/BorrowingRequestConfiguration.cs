@@ -81,6 +81,12 @@ public class BorrowingRequestConfiguration
             .IsUnique()
             .HasFilter("[Status] IN (N'Approved', N'HandedOver')");
 
+        // Prevent duplicate pending requests by the same borrower.
+        builder.HasIndex(r => new { r.EquipmentId, r.BorrowerId })
+            .HasDatabaseName("UX_BORROWING_REQUEST_Pending")
+            .IsUnique()
+            .HasFilter("[Status] = N'Pending'");
+
         // One-to-One Handover Record
         builder.HasOne(r => r.HandoverRecord)
             .WithOne(h => h.BorrowingRequest)
