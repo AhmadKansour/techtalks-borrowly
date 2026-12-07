@@ -218,6 +218,23 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
+if (!EF.IsDesignTime && app.Environment.IsDevelopment())
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BorrowlyDbContext>();
+        if (db.Database.IsRelational())
+        {
+            await db.Database.MigrateAsync();
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Skipped automatic database migration on startup.");
+    }
+}
+
 if (!EF.IsDesignTime &&
     app.Environment.IsDevelopment() &&
     app.Configuration.GetValue<bool>("Database:SeedTestUsers"))
