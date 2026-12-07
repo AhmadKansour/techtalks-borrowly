@@ -17,6 +17,7 @@ public static class ApplicationDependencyInjection
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IBorrowingService, BorrowingService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IChatService, ChatService>();
         return services;
     }
 }

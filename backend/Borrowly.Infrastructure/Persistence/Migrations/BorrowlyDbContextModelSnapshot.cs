@@ -22,6 +22,56 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Borrowly.Domain.Entities.BorrowingChat", b =>
+                {
+                    b.Property<int>("RequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AdminReviewReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("AdminReviewRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("AdminReviewRequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BlockReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("BlockedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("BlockedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DeletedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsAdminReviewRequested")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsBlocked")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.HasKey("RequestId");
+
+                    b.HasIndex("IsAdminReviewRequested", "IsDeleted");
+
+                    b.ToTable("BORROWING_CHAT", (string)null);
+                });
+
             modelBuilder.Entity("Borrowly.Domain.Entities.BorrowingRequest", b =>
                 {
                     b.Property<int>("RequestId")
@@ -104,6 +154,37 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("CATEGORY", (string)null);
+                });
+
+            modelBuilder.Entity("Borrowly.Domain.Entities.ChatMessage", b =>
+                {
+                    b.Property<int>("ChatMessageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ChatMessageId"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("RequestId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SenderUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ChatMessageId");
+
+                    b.HasIndex("SenderUserId");
+
+                    b.HasIndex("RequestId", "SentAt");
+
+                    b.ToTable("CHAT_MESSAGE", (string)null);
                 });
 
             modelBuilder.Entity("Borrowly.Domain.Entities.EmailVerificationCode", b =>
@@ -555,6 +636,17 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.ToTable("USER", (string)null);
                 });
 
+            modelBuilder.Entity("Borrowly.Domain.Entities.BorrowingChat", b =>
+                {
+                    b.HasOne("Borrowly.Domain.Entities.BorrowingRequest", "BorrowingRequest")
+                        .WithOne()
+                        .HasForeignKey("Borrowly.Domain.Entities.BorrowingChat", "RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BorrowingRequest");
+                });
+
             modelBuilder.Entity("Borrowly.Domain.Entities.BorrowingRequest", b =>
                 {
                     b.HasOne("Borrowly.Domain.Entities.User", "Borrower")
@@ -572,6 +664,25 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.Navigation("Borrower");
 
                     b.Navigation("Equipment");
+                });
+
+            modelBuilder.Entity("Borrowly.Domain.Entities.ChatMessage", b =>
+                {
+                    b.HasOne("Borrowly.Domain.Entities.BorrowingChat", "Chat")
+                        .WithMany("Messages")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Borrowly.Domain.Entities.User", "SenderUser")
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Chat");
+
+                    b.Navigation("SenderUser");
                 });
 
             modelBuilder.Entity("Borrowly.Domain.Entities.EmailVerificationCode", b =>
@@ -700,6 +811,11 @@ namespace Borrowly.Infrastructure.Persistence.Migrations
                     b.Navigation("DeletedBy");
 
                     b.Navigation("SuspendedBy");
+                });
+
+            modelBuilder.Entity("Borrowly.Domain.Entities.BorrowingChat", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("Borrowly.Domain.Entities.BorrowingRequest", b =>
