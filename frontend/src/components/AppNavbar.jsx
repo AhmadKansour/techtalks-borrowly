@@ -23,9 +23,14 @@ export default function AppNavbar() {
 
     refresh();
     const interval = setInterval(refresh, 30000);
+    const handleNotificationsRead = () => {
+      if (active) setUnreadCount(0);
+    };
+    window.addEventListener("borrowly:notifications-read", handleNotificationsRead);
     return () => {
       active = false;
       clearInterval(interval);
+      window.removeEventListener("borrowly:notifications-read", handleNotificationsRead);
     };
   }, [user?.userId, location.pathname]);
 
@@ -79,10 +84,28 @@ export default function AppNavbar() {
           >
             My Profile
           </Link>
-          <NavLink to="/notifications" className="nav-link">
-            Notifications
+          <NavLink
+            to="/notifications"
+            className="nav-link nav-bell-link"
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+            title="Notifications"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
             {unreadCount > 0 && (
-              <span className="nav-badge" aria-label={`${unreadCount} unread notifications`}>
+              <span className="nav-badge" aria-hidden="true">
                 {unreadCount}
               </span>
             )}

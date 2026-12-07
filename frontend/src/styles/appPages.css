@@ -962,3 +962,10 @@
   color: #2f3e36;
   line-height: 1.5;
 }
+
+.nav-bell-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+}

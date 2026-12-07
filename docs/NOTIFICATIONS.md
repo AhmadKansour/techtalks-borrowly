@@ -50,7 +50,7 @@ Borrowly includes a local, database-backed in-app notification system so users a
 
 ## 4. Frontend UI
 
-- **Navbar (`AppNavbar.jsx`)**: Displays a **Notifications** link with a live unread count badge (polled every 30s and refreshed on navigation).
+- **Navbar (`AppNavbar.jsx`)**: Displays a notification bell icon with a live unread count badge (polled every 30s and refreshed on navigation).
 - **Notifications Page (`/notifications`)**:
-  - **Inbox**: Filter between `All` and `Unread`, mark individual or all notifications as read, and jump to related borrowing requests.
+  - **Inbox**: Automatically marks unread notifications as read when opened, lets users filter between `All` and `Unread`, and jump to related borrowing requests.
   - **Send Notification**: Select any active user to send a local message, or (for Admins) toggle **Broadcast to all active users**.

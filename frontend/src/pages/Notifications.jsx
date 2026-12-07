@@ -8,7 +8,6 @@ import {
   getNotificationRecipients,
   getNotifications,
   markAllNotificationsAsRead,
-  markNotificationAsRead,
   sendNotification,
 } from "../services/notifications";
 
@@ -32,8 +31,15 @@ export default function Notifications() {
     setLoading(true);
     try {
       const data = await getNotifications({ unreadOnly: onlyUnread });
-      setNotifications(Array.isArray(data?.items) ? data.items : []);
-      setUnreadCount(data?.unreadCount ?? 0);
+      const items = Array.isArray(data?.items) ? data.items : [];
+      setNotifications(items);
+      if ((data?.unreadCount ?? 0) > 0) {
+        await markAllNotificationsAsRead().catch(() => {});
+        setUnreadCount(0);
+        window.dispatchEvent(new CustomEvent("borrowly:notifications-read"));
+      } else {
+        setUnreadCount(0);
+      }
     } catch (err) {
       setFeedback({
         type: "error",
@@ -48,10 +54,19 @@ export default function Notifications() {
     let active = true;
 
     getNotifications({ unreadOnly })
-      .then((data) => {
+      .then(async (data) => {
         if (!active) return;
-        setNotifications(Array.isArray(data?.items) ? data.items : []);
-        setUnreadCount(data?.unreadCount ?? 0);
+        const items = Array.isArray(data?.items) ? data.items : [];
+        setNotifications(items);
+        if ((data?.unreadCount ?? 0) > 0) {
+          await markAllNotificationsAsRead().catch(() => {});
+          if (active) {
+            setUnreadCount(0);
+            window.dispatchEvent(new CustomEvent("borrowly:notifications-read"));
+          }
+        } else {
+          setUnreadCount(0);
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -81,39 +96,6 @@ export default function Notifications() {
       active = false;
     };
   }, []);
-
-  async function handleMarkRead(notificationId) {
-    try {
-      const updated = await markNotificationAsRead(notificationId);
-      setNotifications((prev) =>
-        prev
-          .map((n) => (n.notificationId === notificationId ? updated : n))
-          .filter((n) => (!unreadOnly ? true : !n.isRead))
-      );
-      setUnreadCount((c) => Math.max(0, c - 1));
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: extractApiError(err, "Unable to mark notification as read.").message,
-      });
-    }
-  }
-
-  async function handleMarkAllRead() {
-    try {
-      await markAllNotificationsAsRead();
-      setNotifications((prev) =>
-        unreadOnly ? [] : prev.map((n) => ({ ...n, isRead: true }))
-      );
-      setUnreadCount(0);
-      setFeedback({ type: "success", text: "All notifications marked as read." });
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: extractApiError(err, "Unable to mark all notifications as read.").message,
-      });
-    }
-  }
 
   async function handleSendSubmit(e) {
     e.preventDefault();
@@ -169,14 +151,6 @@ export default function Notifications() {
               disabled={loading}
             >
               Refresh
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={handleMarkAllRead}
-              disabled={unreadCount === 0}
-            >
-              Mark All Read ({unreadCount})
             </button>
           </div>
         </div>
@@ -253,15 +227,6 @@ export default function Notifications() {
                           <Link to="/borrowing/outgoing" className="action-btn">
                             View Requests
                           </Link>
-                        )}
-                        {!n.isRead && (
-                          <button
-                            type="button"
-                            className="action-btn"
-                            onClick={() => handleMarkRead(n.notificationId)}
-                          >
-                            Mark as read
-                          </button>
                         )}
                       </div>
                     </div>

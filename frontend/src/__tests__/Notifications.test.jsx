@@ -28,7 +28,7 @@ describe("Notifications page", () => {
     vi.clearAllMocks();
   });
 
-  it("loads inbox notifications, marks one as read, and sends a direct notification", async () => {
+  it("loads inbox notifications, automatically marks unread items as read on open, and sends a direct notification", async () => {
     api.get.mockImplementation((url) => {
       if (url === "/v1/notifications") {
         return Promise.resolve({
@@ -63,26 +63,14 @@ describe("Notifications page", () => {
         });
       }
       if (url === "/v1/notifications/unread-count") {
-        return Promise.resolve({ data: { unreadCount: 1 } });
+        return Promise.resolve({ data: { unreadCount: 0 } });
       }
       return Promise.resolve({ data: {} });
     });
 
     api.post.mockImplementation((url) => {
-      if (url === "/v1/notifications/1/read") {
-        return Promise.resolve({
-          data: {
-            notificationId: 1,
-            type: "BorrowingApproved",
-            title: "Borrowing Request Approved",
-            message: "Your request for DSLR Camera was approved.",
-            senderName: "Owner User",
-            relatedEntityType: "BorrowingRequest",
-            relatedEntityId: 9,
-            isRead: true,
-            createdAt: "2026-12-07T10:00:00Z",
-          },
-        });
+      if (url === "/v1/notifications/read-all") {
+        return Promise.resolve({ data: { markedCount: 1 } });
       }
       if (url === "/v1/notifications") {
         return Promise.resolve({
@@ -106,10 +94,11 @@ describe("Notifications page", () => {
       expect(screen.getByText("Borrowing Request Approved")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith("/v1/notifications/1/read");
+      expect(api.post).toHaveBeenCalledWith("/v1/notifications/read-all");
     });
+
+    expect(screen.queryByRole("button", { name: "Mark as read" })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Recipient"), { target: { value: "22" } });
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Pickup Time" } });
