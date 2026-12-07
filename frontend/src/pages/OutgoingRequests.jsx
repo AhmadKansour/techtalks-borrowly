@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AppNavbar from "../components/AppNavbar";
+import BorrowingChatModal from "../components/BorrowingChatModal";
 import BorrowingRequestCard from "../components/BorrowingRequestCard";
 import { extractApiError } from "../services/api";
 import {
@@ -24,6 +25,7 @@ export default function OutgoingRequests({
   const [fetchLoading, setFetchLoading] = useState(shouldFetch);
   const [fetchError, setFetchError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [activeChatRequestId, setActiveChatRequestId] = useState(null);
 
   useEffect(() => {
     if (!shouldFetch) return;
@@ -164,11 +166,19 @@ export default function OutgoingRequests({
                 onConfirmHandover={shouldFetch ? handleConfirmHandover : undefined}
                 onConfirmReturn={shouldFetch ? handleConfirmReturn : undefined}
                 onOpenDispute={shouldFetch ? handleOpenDispute : undefined}
+                onOpenChat={shouldFetch ? setActiveChatRequestId : undefined}
               />
             ))}
           </div>
         )}
       </main>
+
+      {activeChatRequestId != null && (
+        <BorrowingChatModal
+          requestId={activeChatRequestId}
+          onClose={() => setActiveChatRequestId(null)}
+        />
+      )}
     </>
   );
 }
