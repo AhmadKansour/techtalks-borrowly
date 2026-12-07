@@ -19,6 +19,7 @@ public sealed class AdminUserService : IAdminUserService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ILogger<AdminUserService> _logger;
+    private readonly INotificationService? _notificationService;
 
     public AdminUserService(
         IUserRepository userRepository,
@@ -27,7 +28,8 @@ public sealed class AdminUserService : IAdminUserService
         IPasswordHasherService passwordHasher,
         IUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider,
-        ILogger<AdminUserService> logger)
+        ILogger<AdminUserService> logger,
+        INotificationService? notificationService = null)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -36,6 +38,7 @@ public sealed class AdminUserService : IAdminUserService
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
         _logger = logger;
+        _notificationService = notificationService;
     }
 
     public async Task<AdminDashboardStatsResponse> GetDashboardStatsAsync(CancellationToken ct = default)
@@ -170,6 +173,19 @@ public sealed class AdminUserService : IAdminUserService
         await RevokeAllActiveTokensAsync(target.UserId, now, $"Role changed to {newRole}", ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
+        if (_notificationService is not null)
+        {
+            await _notificationService.NotifySystemAsync(
+                target.UserId,
+                NotificationType.AccountNotice,
+                "Account Role Updated",
+                $"Your Borrowly account role was updated to {newRole}.",
+                "User",
+                target.UserId,
+                actingAdminId,
+                ct);
+        }
+
         _logger.LogInformation(
             "Admin {AdminId} changed user {TargetUserId} role to {Role}.",
             actingAdminId,
@@ -230,6 +246,19 @@ public sealed class AdminUserService : IAdminUserService
         target.Reactivate();
         target.ResetLoginFailures(now);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (_notificationService is not null)
+        {
+            await _notificationService.NotifySystemAsync(
+                target.UserId,
+                NotificationType.AccountNotice,
+                "Account Reactivated",
+                "Your Borrowly account has been reactivated by an administrator.",
+                "User",
+                target.UserId,
+                actingAdminId,
+                ct);
+        }
 
         _logger.LogInformation(
             "Admin {AdminId} reactivated user {TargetUserId}.",

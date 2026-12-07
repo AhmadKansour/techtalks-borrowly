@@ -15,17 +15,20 @@ public sealed class BorrowingService : IBorrowingService
     private readonly IEquipmentRepository _equipmentRepository;
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationService? _notificationService;
 
     public BorrowingService(
         IBorrowingRepository borrowingRepository,
         IEquipmentRepository equipmentRepository,
         IUserRepository userRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        INotificationService? notificationService = null)
     {
         _borrowingRepository = borrowingRepository;
         _equipmentRepository = equipmentRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
+        _notificationService = notificationService;
     }
 
     public async Task<BorrowingResponse> CreateAsync(
@@ -89,6 +92,16 @@ public sealed class BorrowingService : IBorrowingService
             .GetByIdAsync(borrowing.RequestId, ct)
             ?? throw new InvalidOperationException(
                 "Created borrowing request could not be reloaded.");
+
+        await NotifySafeAsync(
+            created.Equipment.OwnerId,
+            NotificationType.BorrowingRequested,
+            "New Borrowing Request",
+            $"{created.Borrower.FullName} requested to borrow '{created.Equipment.Title}' for {created.RequestedDurationDays} day(s).",
+            "BorrowingRequest",
+            created.RequestId,
+            borrowerId,
+            ct);
 
         return BorrowingMapper.MapToResponse(created);
     }
@@ -155,6 +168,16 @@ public sealed class BorrowingService : IBorrowingService
         await _borrowingRepository.ApproveAsync(
             borrowing, request.ApprovedDurationDays, ct);
 
+        await NotifySafeAsync(
+            borrowing.BorrowerId,
+            NotificationType.BorrowingApproved,
+            "Borrowing Request Approved",
+            $"Your request for '{borrowing.Equipment.Title}' was approved for {request.ApprovedDurationDays} day(s). Confirm handover when you pick up the item.",
+            "BorrowingRequest",
+            borrowing.RequestId,
+            ownerId,
+            ct);
+
         return BorrowingMapper.MapToResponse(borrowing);
     }
 
@@ -183,6 +206,16 @@ public sealed class BorrowingService : IBorrowingService
         }
 
         await _borrowingRepository.RejectAsync(borrowing, ct);
+
+        await NotifySafeAsync(
+            borrowing.BorrowerId,
+            NotificationType.BorrowingRejected,
+            "Borrowing Request Rejected",
+            $"Your request for '{borrowing.Equipment.Title}' was declined by the owner.",
+            "BorrowingRequest",
+            borrowing.RequestId,
+            ownerId,
+            ct);
 
         return BorrowingMapper.MapToResponse(borrowing);
     }
@@ -213,6 +246,16 @@ public sealed class BorrowingService : IBorrowingService
         }
 
         await _borrowingRepository.CancelAsync(borrowing, ct);
+
+        await NotifySafeAsync(
+            borrowing.Equipment.OwnerId,
+            NotificationType.BorrowingCancelled,
+            "Borrowing Request Cancelled",
+            $"{borrowing.Borrower.FullName} cancelled the borrowing request for '{borrowing.Equipment.Title}'.",
+            "BorrowingRequest",
+            borrowing.RequestId,
+            borrowerId,
+            ct);
 
         return BorrowingMapper.MapToResponse(borrowing);
     }
@@ -280,6 +323,35 @@ public sealed class BorrowingService : IBorrowingService
 
         var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
             ?? throw RequestNotFound(requestId);
+
+        var otherPartyId = isBorrower ? updated.Equipment.OwnerId : updated.BorrowerId;
+        var handoverMsg = updated.HandoverRecord?.CompletedAt.HasValue == true
+            ? $"Handover for '{updated.Equipment.Title}' is complete. The equipment is now on loan."
+            : $"The {(isBorrower ? "borrower" : "owner")} confirmed handover for '{updated.Equipment.Title}'. Please confirm on your side.";
+
+        await NotifySafeAsync(
+            otherPartyId,
+            NotificationType.HandoverConfirmed,
+            updated.HandoverRecord?.CompletedAt.HasValue == true ? "Handover Completed" : "Handover Confirmed",
+            handoverMsg,
+            "BorrowingRequest",
+            updated.RequestId,
+            userId,
+            ct);
+
+        if (updated.HandoverRecord?.CompletedAt.HasValue == true)
+        {
+            await NotifySafeAsync(
+                userId,
+                NotificationType.HandoverConfirmed,
+                "Handover Completed",
+                $"Handover for '{updated.Equipment.Title}' is complete. The equipment is now on loan.",
+                "BorrowingRequest",
+                updated.RequestId,
+                null,
+                ct);
+        }
+
         return BorrowingMapper.MapToResponse(updated);
     }
 
@@ -347,6 +419,35 @@ public sealed class BorrowingService : IBorrowingService
 
         var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
             ?? throw RequestNotFound(requestId);
+
+        var otherPartyId = isBorrower ? updated.Equipment.OwnerId : updated.BorrowerId;
+        var returnMsg = updated.ReturnRecord?.CompletedAt.HasValue == true
+            ? $"Return for '{updated.Equipment.Title}' is complete. The equipment is now available."
+            : $"The {(isBorrower ? "borrower" : "owner")} confirmed return for '{updated.Equipment.Title}'. Please confirm on your side.";
+
+        await NotifySafeAsync(
+            otherPartyId,
+            NotificationType.ReturnConfirmed,
+            updated.ReturnRecord?.CompletedAt.HasValue == true ? "Return Completed" : "Return Confirmed",
+            returnMsg,
+            "BorrowingRequest",
+            updated.RequestId,
+            userId,
+            ct);
+
+        if (updated.ReturnRecord?.CompletedAt.HasValue == true)
+        {
+            await NotifySafeAsync(
+                userId,
+                NotificationType.ReturnConfirmed,
+                "Return Completed",
+                $"Return for '{updated.Equipment.Title}' is complete. The equipment is now available.",
+                "BorrowingRequest",
+                updated.RequestId,
+                null,
+                ct);
+        }
+
         return BorrowingMapper.MapToResponse(updated);
     }
 
@@ -405,6 +506,35 @@ public sealed class BorrowingService : IBorrowingService
 
         var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
             ?? throw RequestNotFound(requestId);
+
+        var otherPartyId = isBorrower ? updated.Equipment.OwnerId : updated.BorrowerId;
+        await NotifySafeAsync(
+            otherPartyId,
+            NotificationType.DisputeOpened,
+            "Return Dispute Opened",
+            $"A return dispute was opened for '{updated.Equipment.Title}': {request.Reason.Trim()}",
+            "BorrowingRequest",
+            updated.RequestId,
+            userId,
+            ct);
+
+        if (_notificationService is not null)
+        {
+            var (admins, _) = await _userRepository.GetPagedUsersAsync(null, UserRole.Admin, "active", 1, 50, ct);
+            foreach (var admin in admins)
+            {
+                await NotifySafeAsync(
+                    admin.UserId,
+                    NotificationType.DisputeOpened,
+                    "New Return Dispute Requires Review",
+                    $"Dispute opened on request #{updated.RequestId} ('{updated.Equipment.Title}'): {request.Reason.Trim()}",
+                    "BorrowingRequest",
+                    updated.RequestId,
+                    userId,
+                    ct);
+            }
+        }
+
         return BorrowingMapper.MapToResponse(updated);
     }
 
@@ -461,6 +591,12 @@ public sealed class BorrowingService : IBorrowingService
 
         var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
             ?? throw RequestNotFound(requestId);
+
+        var title = request.FinalizeReturn ? "Dispute Resolved & Return Finalized" : "Dispute Resolved";
+        var msg = $"An administrator resolved the dispute for '{updated.Equipment.Title}': {request.ResolutionNote.Trim()}";
+        await NotifySafeAsync(updated.BorrowerId, NotificationType.DisputeResolved, title, msg, "BorrowingRequest", updated.RequestId, adminId, ct);
+        await NotifySafeAsync(updated.Equipment.OwnerId, NotificationType.DisputeResolved, title, msg, "BorrowingRequest", updated.RequestId, adminId, ct);
+
         return BorrowingMapper.MapToResponse(updated);
     }
 
@@ -500,7 +636,38 @@ public sealed class BorrowingService : IBorrowingService
 
         var updated = await _borrowingRepository.GetByIdAsync(requestId, ct)
             ?? throw RequestNotFound(requestId);
+
+        var msg = $"An administrator finalized the return for '{updated.Equipment.Title}'.";
+        await NotifySafeAsync(updated.BorrowerId, NotificationType.DisputeResolved, "Disputed Return Finalized", msg, "BorrowingRequest", updated.RequestId, adminId, ct);
+        await NotifySafeAsync(updated.Equipment.OwnerId, NotificationType.DisputeResolved, "Disputed Return Finalized", msg, "BorrowingRequest", updated.RequestId, adminId, ct);
+
         return BorrowingMapper.MapToResponse(updated);
+    }
+
+    private async Task NotifySafeAsync(
+        int recipientUserId,
+        NotificationType type,
+        string title,
+        string message,
+        string? relatedEntityType,
+        int? relatedEntityId,
+        int? senderUserId,
+        CancellationToken ct)
+    {
+        if (_notificationService is null)
+        {
+            return;
+        }
+
+        await _notificationService.NotifySystemAsync(
+            recipientUserId,
+            type,
+            title,
+            message,
+            relatedEntityType,
+            relatedEntityId,
+            senderUserId,
+            ct);
     }
 
     private async Task<User> EnsureActiveAdminAsync(int adminId, CancellationToken ct)

@@ -1,10 +1,33 @@
+import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getUnreadNotificationCount } from "../services/notifications";
 
 export default function AppNavbar() {
   const { user, isAdmin, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+    let active = true;
+
+    const refresh = () => {
+      getUnreadNotificationCount()
+        .then((count) => {
+          if (active) setUnreadCount(count);
+        })
+        .catch(() => {});
+    };
+
+    refresh();
+    const interval = setInterval(refresh, 30000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [user?.userId, location.pathname]);
 
   async function handleLogout() {
     await logout();
@@ -56,6 +79,14 @@ export default function AppNavbar() {
           >
             My Profile
           </Link>
+          <NavLink to="/notifications" className="nav-link">
+            Notifications
+            {unreadCount > 0 && (
+              <span className="nav-badge" aria-label={`${unreadCount} unread notifications`}>
+                {unreadCount}
+              </span>
+            )}
+          </NavLink>
         </nav>
 
         <div className="app-navbar-user">
