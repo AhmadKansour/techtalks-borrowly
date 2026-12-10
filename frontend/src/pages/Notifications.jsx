@@ -7,6 +7,7 @@ import {
   broadcastNotification,
   getNotificationRecipients,
   getNotifications,
+  getUnreadNotificationCount,
   markAllNotificationsAsRead,
   sendNotification,
 } from "../services/notifications";
@@ -27,23 +28,47 @@ export default function Notifications() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  const loadInbox = useCallback(async (onlyUnread) => {
-    setLoading(true);
+  const loadInbox = useCallback(async (onlyUnread, silent = false) => {
+    if (!silent) setLoading(true);
+
     try {
-      const data = await getNotifications({ unreadOnly: onlyUnread });
-      const items = Array.isArray(data?.items) ? data.items : [];
+      const data = await getNotifications({
+        unreadOnly: onlyUnread,
+      });
+
+      const items = Array.isArray(data?.items)
+        ? data.items
+        : [];
+
       setNotifications(items);
+      setUnreadCount(data?.unreadCount ?? 0);
+
       if ((data?.unreadCount ?? 0) > 0) {
-        await markAllNotificationsAsRead().catch(() => {});
-        setUnreadCount(0);
-        window.dispatchEvent(new CustomEvent("borrowly:notifications-read"));
-      } else {
-        setUnreadCount(0);
+        await markAllNotificationsAsRead();
+
+        setNotifications(
+          onlyUnread
+            ? []
+            : items.map((item) => ({
+                ...item,
+                isRead: true,
+              }))
+        );
+
+        const remaining = await getUnreadNotificationCount();
+        setUnreadCount(remaining);
+
+        window.dispatchEvent(
+          new CustomEvent("borrowly:notifications-read")
+        );
       }
     } catch (err) {
       setFeedback({
         type: "error",
-        text: extractApiError(err, "Unable to load notifications.").message,
+        text: extractApiError(
+          err,
+          "Unable to synchronize notifications."
+        ).message,
       });
     } finally {
       setLoading(false);
@@ -51,38 +76,31 @@ export default function Notifications() {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const initialLoad = setTimeout(() => {
+      loadInbox(unreadOnly, true);
+    }, 0);
 
-    getNotifications({ unreadOnly })
-      .then(async (data) => {
-        if (!active) return;
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setNotifications(items);
-        if ((data?.unreadCount ?? 0) > 0) {
-          await markAllNotificationsAsRead().catch(() => {});
-          if (active) {
-            setUnreadCount(0);
-            window.dispatchEvent(new CustomEvent("borrowly:notifications-read"));
-          }
-        } else {
-          setUnreadCount(0);
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        setFeedback({
-          type: "error",
-          text: extractApiError(err, "Unable to load notifications.").message,
-        });
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const handleChange = () => {
+      loadInbox(unreadOnly, true);
+    };
+
+    window.addEventListener(
+      "borrowly:notifications-changed",
+      handleChange
+    );
+
+    const interval = setInterval(handleChange, 30000);
 
     return () => {
-      active = false;
+      clearTimeout(initialLoad);
+      clearInterval(interval);
+
+      window.removeEventListener(
+        "borrowly:notifications-changed",
+        handleChange
+      );
     };
-  }, [unreadOnly]);
+  }, [unreadOnly, loadInbox]);
 
   useEffect(() => {
     let active = true;
@@ -164,7 +182,7 @@ export default function Notifications() {
               onClick={() => setFeedback({ type: "", text: "" })}
               aria-label="Dismiss message"
             >
-              ✕
+              ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¢
             </button>
           </div>
         )}
@@ -262,7 +280,7 @@ export default function Notifications() {
                     <option value="">Select a user...</option>
                     {recipients.map((r) => (
                       <option key={r.userId} value={r.userId}>
-                        {r.fullName} ({r.email}) — {r.role}
+                        {r.fullName} ({r.email}) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â {r.role}
                       </option>
                     ))}
                   </select>

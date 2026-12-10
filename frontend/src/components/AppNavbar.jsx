@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getUnreadNotificationCount } from "../services/notifications";
+import { createNotificationConnection } from "../services/notificationConnection";
 
 export default function AppNavbar() {
   const { user, isAdmin, logout } = useAuth();
@@ -11,26 +12,74 @@ export default function AppNavbar() {
 
   useEffect(() => {
     if (!user?.userId) return;
-    let active = true;
 
-    const refresh = () => {
-      getUnreadNotificationCount()
-        .then((count) => {
-          if (active) setUnreadCount(count);
-        })
-        .catch(() => {});
+    let active = true;
+    let requestVersion = 0;
+
+    const refresh = async () => {
+      const version = ++requestVersion;
+
+      try {
+        const count = await getUnreadNotificationCount();
+
+        if (active && version === requestVersion) {
+          setUnreadCount(count);
+        }
+      } catch {
+        // Preserve the last known count on temporary failures.
+      }
+    };
+
+    const handleChange = () => {
+      if (!active) return;
+      refresh();
+      window.dispatchEvent(
+        new CustomEvent("borrowly:notifications-changed")
+      );
     };
 
     refresh();
+
     const interval = setInterval(refresh, 30000);
-    const handleNotificationsRead = () => {
-      if (active) setUnreadCount(0);
-    };
-    window.addEventListener("borrowly:notifications-read", handleNotificationsRead);
+
+    window.addEventListener(
+      "borrowly:notifications-read",
+      refresh
+    );
+
+    window.addEventListener("focus", refresh);
+
+    let connection;
+
+    try {
+      connection = createNotificationConnection();
+
+      connection.on("NotificationsChanged", handleChange);
+      connection.onreconnected(handleChange);
+
+      connection.start()
+        .then(handleChange)
+        .catch(() => {
+          // Polling remains available as a fallback.
+        });
+    } catch {
+      // Polling remains available as a fallback.
+    }
+
     return () => {
       active = false;
       clearInterval(interval);
-      window.removeEventListener("borrowly:notifications-read", handleNotificationsRead);
+
+      window.removeEventListener(
+        "borrowly:notifications-read",
+        refresh
+      );
+
+      window.removeEventListener("focus", refresh);
+
+      if (connection) {
+        connection.stop().catch(() => {});
+      }
     };
   }, [user?.userId, location.pathname]);
 

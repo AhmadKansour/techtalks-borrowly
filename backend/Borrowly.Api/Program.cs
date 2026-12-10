@@ -38,6 +38,10 @@ builder.Services.AddControllers()
 
 builder.Services.AddSignalR();
 
+builder.Services.AddScoped<
+    INotificationPublisher,
+    SignalRNotificationPublisher>();
+
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<
@@ -232,6 +236,13 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
+
+app.MapHub<NotificationHub>(
+    "/hubs/notifications",
+    options =>
+    {
+        options.CloseOnAuthenticationExpiration = true;
+    });
 
 if (!EF.IsDesignTime && app.Environment.IsDevelopment())
 {

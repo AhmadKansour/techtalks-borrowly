@@ -11,15 +11,17 @@ public sealed class NotificationService : INotificationService
     private readonly INotificationRepository _notificationRepository;
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationPublisher? _notificationPublisher;
 
     public NotificationService(
         INotificationRepository notificationRepository,
         IUserRepository userRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork, INotificationPublisher? notificationPublisher = null)
     {
         _notificationRepository = notificationRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
+        _notificationPublisher = notificationPublisher;
     }
 
     public async Task<NotificationListResponse> GetMyNotificationsAsync(
@@ -145,6 +147,11 @@ public sealed class NotificationService : INotificationService
 
         await _notificationRepository.AddAsync(notification, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        if (_notificationPublisher is not null)
+        {
+            await _notificationPublisher.PublishAsync(
+                notification.RecipientUserId, CancellationToken.None);
+        }
 
         var created = await _notificationRepository.GetByIdAsync(notification.NotificationId, ct)
             ?? notification;
@@ -204,6 +211,14 @@ public sealed class NotificationService : INotificationService
 
         await _notificationRepository.AddRangeAsync(targets, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        if (_notificationPublisher is not null)
+        {
+            foreach (var target in targets)
+            {
+                await _notificationPublisher.PublishAsync(
+                    target.RecipientUserId, CancellationToken.None);
+            }
+        }
 
         return targets.Count;
     }
@@ -261,6 +276,11 @@ public sealed class NotificationService : INotificationService
 
         await _notificationRepository.AddAsync(notification, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        if (_notificationPublisher is not null)
+        {
+            await _notificationPublisher.PublishAsync(
+                notification.RecipientUserId, CancellationToken.None);
+        }
     }
 
     private async Task<User> EnsureActiveUserAsync(int userId, CancellationToken ct)
