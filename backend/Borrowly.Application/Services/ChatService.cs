@@ -3,6 +3,7 @@ using Borrowly.Application.Common.Interfaces;
 using Borrowly.Application.DTOs.Chat;
 using Borrowly.Domain.Entities;
 using Borrowly.Domain.Enums;
+using Microsoft.Extensions.Logging;
 
 namespace Borrowly.Application.Services;
 
@@ -13,19 +14,22 @@ public sealed class ChatService : IChatService
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly INotificationService? _notificationService;
+    private readonly ILogger<ChatService>? _logger;
 
     public ChatService(
         IChatRepository chatRepository,
         IBorrowingRepository borrowingRepository,
         IUserRepository userRepository,
         IUnitOfWork unitOfWork,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null,
+        ILogger<ChatService>? logger = null)
     {
         _chatRepository = chatRepository;
         _borrowingRepository = borrowingRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _notificationService = notificationService;
+        _logger = logger;
     }
 
     public async Task<BorrowingChatResponse> GetChatForParticipantAsync(
@@ -100,15 +104,25 @@ public sealed class ChatService : IChatService
 
         if (_notificationService is not null)
         {
-            await _notificationService.NotifySystemAsync(
+            try
+            {
+                await _notificationService.NotifySystemAsync(
                 recipientId,
                 NotificationType.DirectMessage,
-                $"New Chat Message — {borrowing.Equipment.Title}",
+                $"New Chat Message ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â {borrowing.Equipment.Title}",
                 $"{sender.FullName}: {(message.Content.Length > 120 ? message.Content[..120] + "..." : message.Content)}",
                 "BorrowingRequest",
                 borrowing.RequestId,
                 userId,
                 ct);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(
+                    ex,
+                    "Chat message {MessageId} was saved, but its notification failed.",
+                    message.ChatMessageId);
+            }
         }
 
         return new ChatMessageResponse
@@ -186,13 +200,26 @@ public sealed class ChatService : IChatService
         int requestId,
         CancellationToken ct = default)
     {
+        var user = await _userRepository.GetActiveByIdAsync(userId, ct);
+
+        if (user is null || user.IsSuspended)
+        {
+            return false;
+        }
+
+        if (isAdmin ? user.Role != UserRole.Admin : user.Role != UserRole.Student)
+        {
+            return false;
+        }
+
         var borrowing = await _borrowingRepository.GetByIdAsync(requestId, ct);
         if (borrowing is null)
         {
             return false;
         }
 
-        if (borrowing.BorrowerId == userId || borrowing.Equipment.OwnerId == userId)
+        if (!isAdmin &&
+            (borrowing.BorrowerId == userId || borrowing.Equipment.OwnerId == userId))
         {
             return true;
         }

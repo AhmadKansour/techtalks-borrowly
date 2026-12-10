@@ -70,6 +70,31 @@ export default function BorrowingChatModal({ requestId, onClose }) {
         setChat((prev) => (prev ? { ...prev, isBlocked: true, isDeleted: true, messages: [] } : prev));
       });
 
+      connection.onreconnecting?.(() => {
+        if (active) setWsConnected(false);
+      });
+
+      connection.onclose?.(() => {
+        if (active) setWsConnected(false);
+      });
+
+      connection.onreconnected?.(async () => {
+        if (!active) return;
+
+        try {
+          await connection.invoke("JoinBorrowingChat", requestId);
+
+          const updated = await getBorrowingChat(requestId);
+
+          if (active) {
+            setChat(updated);
+            setWsConnected(true);
+          }
+        } catch {
+          if (active) setWsConnected(false);
+        }
+      });
+
       connection
         .start()
         .then(() => connection.invoke("JoinBorrowingChat", requestId))
@@ -156,10 +181,10 @@ export default function BorrowingChatModal({ requestId, onClose }) {
       >
         <div className="chat-modal-header">
           <div>
-            <h3>{chat ? `Chat — ${chat.equipmentTitle}` : `Borrowing Chat #${requestId}`}</h3>
+            <h3>{chat ? `Chat â€” ${chat.equipmentTitle}` : `Borrowing Chat #${requestId}`}</h3>
             {chat && (
               <small className="muted-text">
-                {chat.borrowerName} ↔ {chat.ownerName} ·{" "}
+                {chat.borrowerName} â†” {chat.ownerName} Â·{" "}
                 {wsConnected ? "Live WebSocket" : "Standard Sync"}
               </small>
             )}

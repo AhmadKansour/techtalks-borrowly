@@ -122,7 +122,7 @@ public sealed class NotificationService : INotificationService
                 "RECIPIENT_REQUIRED");
         }
 
-        if (recipient is null || recipient.IsDeleted)
+        if (recipient is null || recipient.IsDeleted || recipient.IsSuspended)
         {
             throw new ResourceNotFoundException(
                 "Recipient user was not found.",
@@ -195,7 +195,7 @@ public sealed class NotificationService : INotificationService
             ct: ct);
 
         var targets = users
-            .Where(u => !u.IsDeleted && u.UserId != admin.UserId)
+            .Where(u => !u.IsDeleted && !u.IsSuspended && u.UserId != admin.UserId)
             .Select(u => new Notification(
                 u.UserId,
                 NotificationType.System,
@@ -239,7 +239,7 @@ public sealed class NotificationService : INotificationService
             ct: ct);
 
         return users
-            .Where(u => !u.IsDeleted && u.UserId != currentUserId)
+            .Where(u => !u.IsDeleted && !u.IsSuspended && u.UserId != currentUserId)
             .Select(u => new NotificationRecipientResponse
             {
                 UserId = u.UserId,
