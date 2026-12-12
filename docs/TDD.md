@@ -316,89 +316,7 @@ Chat moderation actor IDs and notification related-entity identifiers are scalar
 
 ## 3.3 ER Diagram
 
-```mermaid
-erDiagram
-    USER ||--o{ EQUIPMENT : owns
-    USER ||--o{ BORROWING_REQUEST : submits
-    CATEGORY ||--o{ EQUIPMENT : categorizes
-    EQUIPMENT ||--o{ EQUIPMENT_IMAGE : contains
-    EQUIPMENT ||--o{ BORROWING_REQUEST : receives
-    BORROWING_REQUEST ||--o| HANDOVER_RECORD : handover
-    BORROWING_REQUEST ||--o| RETURN_RECORD : return_record
-    USER ||--o{ REFRESH_TOKEN : sessions
-    USER ||--o{ EMAIL_VERIFICATION_CODE : verification
-    USER ||--o{ NOTIFICATION : receives
-    USER o|--o{ NOTIFICATION : sends
-    BORROWING_REQUEST ||--o| BORROWING_CHAT : chat
-    BORROWING_CHAT ||--o{ CHAT_MESSAGE : messages
-    USER ||--o{ CHAT_MESSAGE : writes
-    USER o|--o{ RETURN_RECORD : resolves
-    USER o|--o{ RETURN_RECORD : finalizes
-    USER o|--o{ EQUIPMENT : removes
-    USER o|--o{ USER : suspends
-    USER o|--o{ USER : deletes
-    BORROWING_CHAT {
-        int RequestId PK, FK
-    }
-    BORROWING_REQUEST {
-        int RequestId PK
-        int RequestId PK
-        int BorrowerId FK
-        int EquipmentId FK
-    }
-    CATEGORY {
-        int CategoryId PK
-        int CategoryId PK
-    }
-    CHAT_MESSAGE {
-        int ChatMessageId PK
-        int ChatMessageId PK
-        int RequestId FK
-        int SenderUserId FK
-    }
-    EMAIL_VERIFICATION_CODE {
-        int VerificationCodeId PK
-        int VerificationCodeId PK
-        int UserId FK
-    }
-    EQUIPMENT {
-        int EquipmentId PK
-        int EquipmentId PK
-        int CategoryId FK
-        int OwnerId FK
-        int RemovedByUserId FK
-    }
-    EQUIPMENT_IMAGE {
-        int ImageId PK
-        int ImageId PK
-        int EquipmentId FK
-    }
-    HANDOVER_RECORD {
-        int RequestId PK, FK
-    }
-    NOTIFICATION {
-        int NotificationId PK
-        int NotificationId PK
-        int RecipientUserId FK
-        int SenderUserId FK
-    }
-    REFRESH_TOKEN {
-        int RefreshTokenId PK
-        int RefreshTokenId PK
-        int UserId FK
-    }
-    RETURN_RECORD {
-        int RequestId PK, FK
-        int FinalizedByAdminId FK
-        int ResolvedByAdminId FK
-    }
-    USER {
-        int UserId PK
-        int UserId PK
-        int DeletedByUserId FK
-        int SuspendedByUserId FK
-    }
-```
+![Borrowly Entity Relationship Diagram](database/ER.png)
 
 Verified against the exported EF Core model snapshot; live database verification remains pending.
 
@@ -1602,7 +1520,7 @@ Statuses reflect the latest available project information and current documentat
 | Backend Architecture | docs/backend/ARCHITECTURE.md |
 | Frontend Architecture | docs/frontend/ARCHITECTURE.md |
 | Database Design | docs/database/DATABASE_DESIGN.md |
-| Database ER Model | docs/database/ER_MODEL.png |
+| Database ER Model | docs/database/ER.png |
 | Notification Documentation | docs/NOTIFICATIONS.md |
 | Chat Documentation | docs/CHAT.md |
 | MVP Completion Report | docs/MVP_COMPLETION_REPORT.md |
