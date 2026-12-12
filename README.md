@@ -15,6 +15,7 @@ TechTalks C#/.NET Internship.
 | Backend | C# / ASP.NET Core Web API (.NET 10) |
 | Database | Microsoft SQL Server |
 | ORM | Entity Framework Core 10 |
+| Real-time Communication | ASP.NET Core SignalR |
 | Authentication | JWT and Google OAuth 2.0 |
 | Version Control | Git + GitHub |
 | CI | GitHub Actions |
@@ -83,9 +84,16 @@ techtalks-borrowly/
 - Administrator dispute resolution and return finalization.
 - Optimistic concurrency protection for borrowing lifecycle updates.
 
+- Database-backed in-app notifications.
+- Real-time notification delivery and unread count synchronization.
+- Real-time borrowing chat with persistent message history.
+- Administrator moderation of reported conversations.
+- Real-time session revocation following account restrictions.
+- Messaging rate limits and chat concurrency protection.
+
 ### Remaining Verification and Final Delivery
 
-- Google OAuth end-to-end verification.
+- Final confirmation of Google OAuth verification evidence.
 - Full Docker Compose runtime verification.
 - Targeted equipment editing and removal manual verification.
 - Concurrent equipment removal versus borrowing approval hardening.
@@ -93,11 +101,9 @@ techtalks-borrowly/
 - Responsive usability verification.
 - Deployment preparation and final project acceptance.
 
-Equipment image management is not implemented and remains
-subject to final scope review.
+Equipment image entities and metadata are implemented. Full image upload, storage, removal, ordering and image-count enforcement remain subject to final implementation and scope review.
 
-Payments, delivery, in-app chat, reviews, and native mobile
-applications are outside the MVP scope.
+Payments, delivery, reviews, and native mobile applications remain outside the original MVP scope. In-app borrowing chat was subsequently implemented through PR #17 as an additional feature, pending formal scope confirmation.
 
 ## Prerequisites
 
@@ -316,8 +322,7 @@ origins before using Google authentication.
 Google OAuth is optional for local email/password
 development.
 
-Live Google OAuth verification is currently deferred
-pending credential configuration.
+Live Google OAuth verification is tracked under BOR-160, which is marked Done in Jira. Supporting verification evidence remains subject to final review.
 
 ## Optional Development Test Accounts
 
@@ -408,6 +413,15 @@ Warning: This permanently removes the Docker database data.
 
 Demo account seeding is disabled by default in Docker.
 
+### Current Docker Verification Status
+
+Docker Engine availability and Compose configuration validation
+have been confirmed. Image builds encountered network timeouts
+and npm ECONNRESET errors.
+
+Complete container startup, database initialization, service
+communication and persistence verification remain pending.
+
 ## Equipment API
 
 Equipment endpoints require Student authentication.
@@ -431,7 +445,7 @@ active borrowing restrictions.
 The frontend should include the latest RowVersion when
 updating equipment to support concurrency protection.
 
-Equipment image management is not yet implemented.
+Equipment image metadata is supported by the database model. Complete image management remains outstanding.
 
 ## Borrowing API
 
@@ -579,6 +593,30 @@ These results represent the verified Sprint 3 integration
 checkpoint. Final runtime, deployment and project acceptance
 verification remain outstanding.
 
+### Sprint 4 Validation
+
+PR #17 was merged into main at commit `1fce383`.
+
+| Verification | Result |
+| --- | --- |
+| Backend full automated test run | 302/302 passed |
+| Targeted backend regression tests | 10/10 passed |
+| Frontend automated tests | 166/166 passed |
+| Frontend ESLint | Passed |
+| Frontend production build | Passed |
+| Backend Release build | Passed with two existing analyzer warnings |
+| Real-time notification manual checks | 7/7 passed |
+| Chat and authorization manual checks | 10/10 passed |
+| Real-time runtime verification | 13/13 passed |
+| Full Docker runtime verification | Blocked by network connectivity |
+| Final integrated acceptance testing | Pending |
+
+The targeted regression run includes five newly added tests.
+A complete backend suite including these additions remains pending.
+
+See the [Final Verification Report](docs/FINAL_VERIFICATION_REPORT.md)
+for detailed evidence and outstanding verification requirements.
+
 ## Continuous Integration
 
 GitHub Actions validates:
@@ -634,6 +672,13 @@ or private credentials.
 - [Database Setup](docs/database/DATABASE_SETUP.md)
 - [Database Design](docs/database/DATABASE_DESIGN.md)
 - [Category Seeding](docs/database/CATEGORY_SEEDING.md)
+
+- [Product Requirements Document](docs/PRD.md)
+- [Technical Design Document](docs/TDD.md)
+- [Final MVP Scope](docs/FINAL_MVP_SCOPE.md)
+- [Notifications](docs/NOTIFICATIONS.md)
+- [Borrowing Chat](docs/CHAT.md)
+- [Final Verification Report](docs/FINAL_VERIFICATION_REPORT.md)
 
 ## Project Management
 
