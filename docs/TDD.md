@@ -12,8 +12,8 @@
 | Development Track | C# / .NET |
 | Team Leader | Ahmad Kansour |
 | Team Members | Waed Kassem, Mouhamad Hammoud, Mohamad Assaad |
-| TDD Version | 1.1 |
-| Related PRD Version | 1.2 |
+| TDD Version | 1.2 |
+| Related PRD Version | 1.3 |
 | Last Updated | December 12, 2026 |
 | Review Status | Updated Draft — Pending Final Review |
 | Implementation Baseline | 1fce383 |
@@ -36,19 +36,17 @@ The application follows Clean Architecture principles using ASP.NET Core, React,
 
 ## Requirements Traceability
 
-The following table summarizes the functional areas covered by the technical implementation. The requirement identifiers must be cross-checked against the final PRD before approval.
+The identifiers below match PRD v1.3 Section 4. Evidence is feature-level; final integrated acceptance remains pending under BOR-174.
 
-| Requirement Area | Technical Implementation | Verification |
+| PRD requirement | Technical implementation | Verification and outstanding work |
 | --- | --- | --- |
-| User registration and authentication | AuthService, AuthController, JWT, email verification | Authentication and registration integration tests |
-| Equipment listing management | EquipmentService, EquipmentController, equipment repositories | Equipment listing integration tests; image management pending |
-| Equipment discovery and borrowing requests | Equipment queries, BorrowingService, BorrowingController | Equipment borrowing and borrowing request tests |
-| Borrowing lifecycle | BorrowingRequest, HandoverRecord, ReturnRecord | Approval, cancellation, handover and return tests |
-| Administration and dispute management | AdminUserService, AdminDisputesController | Authorization, administration and dispute tests |
+| R1 — Student Registration and Authentication | AuthService, AuthController, USER, REFRESH_TOKEN, EMAIL_VERIFICATION_CODE, JWT | Authentication and session tests; BOR-160 recorded Done; final security review pending |
+| R2 — Equipment Listing and Discovery | EquipmentService, EquipmentController, CATEGORY, EQUIPMENT, EQUIPMENT_IMAGE | Listing and discovery tests; image management and responsive acceptance pending (BOR-149) |
+| R3 — Borrowing Request and Owner Decision | BorrowingService, BORROWING_REQUEST, notifications, filtered unique indexes | Request and decision tests; final concurrency review (BOR-144) and acceptance pending |
+| R4 — Handover and Return Confirmation | HANDOVER_RECORD, RETURN_RECORD, borrowing and dispute workflows | Confirmation and dispute tests; integrated acceptance pending |
+| R5 — Borrowing Status and Equipment Availability | Equipment and BorrowingRequest state transitions, rowversion, active borrowing index | Lifecycle and authorization tests; final concurrency and Docker persistence verification pending |
 
-Additional implemented capabilities include Google OAuth, password recovery, session management, notifications, real-time borrowing chat and administrator chat moderation.
-
-Chat was outside the original MVP scope. Its formal inclusion in the final product scope remains subject to review.
+Additional implemented capabilities include notifications and borrowing chat. Formal acceptance of the expanded scope remains pending.
 
 ---
 
@@ -292,33 +290,117 @@ The current implementation contains 12 domain entities.
 
 ## 3.2 Logical Entity Relationship Model
 
-| Parent Entity | Related Entity | Relationship |
-| --- | --- | --- |
-| User | Equipment | One-to-Many |
-| User | BorrowingRequest | One-to-Many |
-| Category | Equipment | One-to-Many |
-| Equipment | EquipmentImage | One-to-Many |
-| Equipment | BorrowingRequest | One-to-Many |
-| BorrowingRequest | HandoverRecord | One-to-Zero-or-One |
-| BorrowingRequest | ReturnRecord | One-to-Zero-or-One |
-| User | RefreshToken | One-to-Many |
-| User | EmailVerificationCode | Authentication-related association |
-| User | Notification | One-to-Many as recipient |
-| User | Notification | Optional sender association |
-| BorrowingRequest | BorrowingChat | One-to-Zero-or-One |
-| BorrowingChat | ChatMessage | One-to-Many |
-| User | ChatMessage | Message sender association |
-| User | ReturnRecord | Administrator resolution and finalization associations |
+| Parent table | Dependent table | Foreign key | Cardinality | Delete behavior |
+| --- | --- | --- | --- | --- |
+| USER | EQUIPMENT | OwnerId | 1 to 0..many | Restrict |
+| USER | BORROWING_REQUEST | BorrowerId | 1 to 0..many | Restrict |
+| CATEGORY | EQUIPMENT | CategoryId | 1 to 0..many | Restrict |
+| EQUIPMENT | EQUIPMENT_IMAGE | EquipmentId | 1 to 0..many | Restrict |
+| EQUIPMENT | BORROWING_REQUEST | EquipmentId | 1 to 0..many | Restrict |
+| BORROWING_REQUEST | HANDOVER_RECORD | RequestId | 1 to 0..1 | Restrict |
+| BORROWING_REQUEST | RETURN_RECORD | RequestId | 1 to 0..1 | Restrict |
+| USER | REFRESH_TOKEN | UserId | 1 to 0..many | Restrict |
+| USER | EMAIL_VERIFICATION_CODE | UserId | 1 to 0..many | Restrict |
+| USER | NOTIFICATION | RecipientUserId | 1 to 0..many | Restrict |
+| USER | NOTIFICATION | SenderUserId | 0..1 to 0..many | Restrict |
+| BORROWING_REQUEST | BORROWING_CHAT | RequestId | 1 to 0..1 | Restrict |
+| BORROWING_CHAT | CHAT_MESSAGE | RequestId | 1 to 0..many | Cascade |
+| USER | CHAT_MESSAGE | SenderUserId | 1 to 0..many | Restrict |
+| USER | RETURN_RECORD | ResolvedByAdminId | 0..1 to 0..many | Restrict |
+| USER | RETURN_RECORD | FinalizedByAdminId | 0..1 to 0..many | Restrict |
+| USER | EQUIPMENT | RemovedByUserId | 0..1 to 0..many | Restrict |
+| USER | USER | SuspendedByUserId | 0..1 to 0..many | Restrict |
+| USER | USER | DeletedByUserId | 0..1 to 0..many | Restrict |
+
+Chat moderation actor IDs and notification related-entity identifiers are scalar references, not configured foreign keys. Equipment images have a zero-to-many database relationship; the required one-to-four product rule is not enforced by that relationship.
 
 ## 3.3 ER Diagram
 
-The original ER diagram must be extended to include authentication, notifications and chat entities.
+```mermaid
+erDiagram
+    USER ||--o{ EQUIPMENT : owns
+    USER ||--o{ BORROWING_REQUEST : submits
+    CATEGORY ||--o{ EQUIPMENT : categorizes
+    EQUIPMENT ||--o{ EQUIPMENT_IMAGE : contains
+    EQUIPMENT ||--o{ BORROWING_REQUEST : receives
+    BORROWING_REQUEST ||--o| HANDOVER_RECORD : handover
+    BORROWING_REQUEST ||--o| RETURN_RECORD : return_record
+    USER ||--o{ REFRESH_TOKEN : sessions
+    USER ||--o{ EMAIL_VERIFICATION_CODE : verification
+    USER ||--o{ NOTIFICATION : receives
+    USER o|--o{ NOTIFICATION : sends
+    BORROWING_REQUEST ||--o| BORROWING_CHAT : chat
+    BORROWING_CHAT ||--o{ CHAT_MESSAGE : messages
+    USER ||--o{ CHAT_MESSAGE : writes
+    USER o|--o{ RETURN_RECORD : resolves
+    USER o|--o{ RETURN_RECORD : finalizes
+    USER o|--o{ EQUIPMENT : removes
+    USER o|--o{ USER : suspends
+    USER o|--o{ USER : deletes
+    BORROWING_CHAT {
+        int RequestId PK, FK
+    }
+    BORROWING_REQUEST {
+        int RequestId PK
+        int RequestId PK
+        int BorrowerId FK
+        int EquipmentId FK
+    }
+    CATEGORY {
+        int CategoryId PK
+        int CategoryId PK
+    }
+    CHAT_MESSAGE {
+        int ChatMessageId PK
+        int ChatMessageId PK
+        int RequestId FK
+        int SenderUserId FK
+    }
+    EMAIL_VERIFICATION_CODE {
+        int VerificationCodeId PK
+        int VerificationCodeId PK
+        int UserId FK
+    }
+    EQUIPMENT {
+        int EquipmentId PK
+        int EquipmentId PK
+        int CategoryId FK
+        int OwnerId FK
+        int RemovedByUserId FK
+    }
+    EQUIPMENT_IMAGE {
+        int ImageId PK
+        int ImageId PK
+        int EquipmentId FK
+    }
+    HANDOVER_RECORD {
+        int RequestId PK, FK
+    }
+    NOTIFICATION {
+        int NotificationId PK
+        int NotificationId PK
+        int RecipientUserId FK
+        int SenderUserId FK
+    }
+    REFRESH_TOKEN {
+        int RefreshTokenId PK
+        int RefreshTokenId PK
+        int UserId FK
+    }
+    RETURN_RECORD {
+        int RequestId PK, FK
+        int FinalizedByAdminId FK
+        int ResolvedByAdminId FK
+    }
+    USER {
+        int UserId PK
+        int UserId PK
+        int DeletedByUserId FK
+        int SuspendedByUserId FK
+    }
+```
 
-
-
-![Existing ER model - pending update](database/ER_MODEL.png)
-
-This diagram represents the logical data model. Exact foreign keys, nullability, cardinalities and delete behavior must be confirmed against the current EF Core model snapshot.
+Verified against the exported EF Core model snapshot; live database verification remains pending.
 
 ---
 
@@ -338,167 +420,203 @@ This diagram represents the logical data model. Exact foreign keys, nullability,
 
 ## 4.2 Core Entity Specifications
 
-The following tables summarize the documented logical schema. They are not a substitute for the generated physical SQL Server schema.
+The following column definitions are derived from the exported EF Core model snapshot, not a live database inspection.
 
-### User
+### BorrowingChat — BORROWING_CHAT
 
-| Attribute | Description |
-| --- | --- |
-| UserId | Primary identifier |
-| FullName | User's full name |
-| Email | Unique email address |
-| PasswordHash | Securely hashed password |
-| PhoneNumber | User contact number |
-| Role | Student or Admin |
-| IsEmailVerified | Email verification status |
-| IsSuspended | Account suspension status |
-| SuspensionReason | Reason for suspension |
-| SuspendedAt | Suspension timestamp |
-| SuspendedByUserId | Administrator responsible for suspension |
-| SecurityStamp | Authentication invalidation mechanism |
-| CreatedAt | Account creation timestamp |
-| UpdatedAt | Account update timestamp |
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| RequestId | int | No | PK / FK |
+| AdminReviewReason | nvarchar(500) | Yes | — |
+| AdminReviewRequestedAt | datetime2 | Yes | — |
+| AdminReviewRequestedByUserId | int | Yes | — |
+| BlockReason | nvarchar(500) | Yes | — |
+| BlockedAt | datetime2 | Yes | — |
+| BlockedByAdminId | int | Yes | — |
+| CreatedAt | datetime2 | No | — |
+| DeletedAt | datetime2 | Yes | — |
+| DeletedByAdminId | int | Yes | — |
+| IsAdminReviewRequested | bit | No | — |
+| IsBlocked | bit | No | — |
+| IsDeleted | bit | No | — |
 
-Additional authentication and account lifecycle attributes are managed by the User entity.
+### BorrowingRequest — BORROWING_REQUEST
 
-### Category
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| RequestId | int | No | PK |
+| RequestId | int | No | PK |
+| ApprovedDurationDays | int | Yes | — |
+| BorrowerId | int | No | FK |
+| CancelledAt | datetime2 | Yes | — |
+| DecidedAt | datetime2 | Yes | — |
+| EquipmentId | int | No | FK |
+| RequestedAt | datetime2 | No | — |
+| RequestedDurationDays | int | No | — |
+| RowVersion | rowversion | No | — |
+| Status | nvarchar(20) | No | — |
 
-| Attribute | Description |
-| --- | --- |
-| CategoryId | Primary identifier |
-| Name | Equipment category name |
+### Category — CATEGORY
 
-Default equipment categories are initialized through database seeding.
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| CategoryId | int | No | PK |
+| CategoryId | int | No | PK |
+| Name | nvarchar(60) | No | — |
 
-### Equipment
+### ChatMessage — CHAT_MESSAGE
 
-| Attribute | Description |
-| --- | --- |
-| EquipmentId | Primary identifier |
-| OwnerId | Reference to the equipment owner |
-| CategoryId | Reference to the equipment category |
-| Title | Equipment title |
-| Description | Equipment description |
-| AvailabilityStatus | Equipment borrowing availability |
-| IsRemoved | Soft-removal indicator |
-| RemovedByUserId | User responsible for removal |
-| RemovedAt | Removal timestamp |
-| RemovalReason | Reason for removal |
-| CreatedAt | Listing creation timestamp |
-| UpdatedAt | Listing update timestamp |
-| RowVersion | Concurrency protection |
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| ChatMessageId | int | No | PK |
+| ChatMessageId | int | No | PK |
+| Content | nvarchar(2000) | No | — |
+| RequestId | int | No | FK |
+| SenderUserId | int | No | FK |
+| SentAt | datetime2 | No | — |
 
-### EquipmentImage
+### EmailVerificationCode — EMAIL_VERIFICATION_CODE
 
-| Attribute | Description |
-| --- | --- |
-| ImageId | Primary identifier |
-| EquipmentId | Reference to the equipment listing |
-| ImageUrl | External image reference |
-| DisplayOrder | Image display position |
-| UploadedAt | Image upload timestamp |
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| VerificationCodeId | int | No | PK |
+| VerificationCodeId | int | No | PK |
+| AttemptCount | int | No | — |
+| CodeHash | nvarchar(128) | No | — |
+| CreatedAt | datetime2 | No | — |
+| ExpiresAt | datetime2 | No | — |
+| IsUsed | bit | No | — |
+| MaxAttempts | int | No | — |
+| Purpose | nvarchar(30) | No | — |
+| UsedAt | datetime2 | Yes | — |
+| UserId | int | No | FK |
 
-The entity and response mapping exist. Complete image management functionality remains outstanding.
+### Equipment — EQUIPMENT
 
-### BorrowingRequest
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| EquipmentId | int | No | PK |
+| EquipmentId | int | No | PK |
+| AvailabilityStatus | nvarchar(20) | No | — |
+| CategoryId | int | No | FK |
+| CreatedAt | datetime2 | No | — |
+| Description | nvarchar(2000) | No | — |
+| IsRemoved | bit | No | — |
+| OwnerId | int | No | FK |
+| RemovalReason | nvarchar(300) | Yes | — |
+| RemovedAt | datetime2 | Yes | — |
+| RemovedByUserId | int | Yes | FK |
+| RowVersion | rowversion | No | — |
+| Title | nvarchar(120) | No | — |
+| UpdatedAt | datetime2 | Yes | — |
 
-| Attribute | Description |
-| --- | --- |
-| RequestId | Primary identifier |
-| EquipmentId | Reference to requested equipment |
-| BorrowerId | Reference to the borrowing student |
-| Status | Current borrowing status |
-| RequestedDurationDays | Requested borrowing duration |
-| ApprovedDurationDays | Approved borrowing duration |
-| RequestedAt | Request creation timestamp |
-| DecidedAt | Decision timestamp |
-| CancelledAt | Cancellation timestamp |
-| RowVersion | Concurrency protection |
+### EquipmentImage — EQUIPMENT_IMAGE
 
-### HandoverRecord
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| ImageId | int | No | PK |
+| ImageId | int | No | PK |
+| DisplayOrder | int | No | — |
+| EquipmentId | int | No | FK |
+| ImageUrl | nvarchar(500) | No | — |
+| UploadedAt | datetime2 | No | — |
 
-| Attribute | Description |
-| --- | --- |
-| RequestId | Primary identifier and borrowing request reference |
-| BorrowerConfirmedAt | Borrower confirmation timestamp |
-| OwnerConfirmedAt | Owner confirmation timestamp |
-| CompletedAt | Completed handover timestamp |
+### HandoverRecord — HANDOVER_RECORD
 
-### ReturnRecord
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| RequestId | int | No | PK / FK |
+| BorrowerConfirmedAt | datetime2 | Yes | — |
+| CompletedAt | datetime2 | Yes | — |
+| OwnerConfirmedAt | datetime2 | Yes | — |
 
-| Attribute | Description |
-| --- | --- |
-| RequestId | Primary identifier and borrowing request reference |
-| BorrowerConfirmedAt | Borrower return confirmation |
-| OwnerConfirmedAt | Owner return confirmation |
-| CompletedAt | Return completion timestamp |
-| DisputeStatus | Current dispute status |
-| DisputeReason | Reason for the dispute |
-| ResolvedByAdminId | Administrator resolving the dispute |
-| ResolutionNote | Administrator's resolution |
-| ResolvedAt | Resolution timestamp |
-| FinalizedByAdminId | Administrator finalizing the return |
+### Notification — NOTIFICATION
 
-### RefreshToken
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| NotificationId | int | No | PK |
+| NotificationId | int | No | PK |
+| CreatedAt | datetime2 | No | — |
+| IsRead | bit | No | — |
+| Message | nvarchar(1000) | No | — |
+| ReadAt | datetime2 | Yes | — |
+| RecipientUserId | int | No | FK |
+| RelatedEntityId | int | Yes | — |
+| RelatedEntityType | nvarchar(60) | Yes | — |
+| SenderUserId | int | Yes | FK |
+| Title | nvarchar(150) | No | — |
+| Type | nvarchar(40) | No | — |
 
-Stores authentication session information, including token hashes, expiration and revocation information.
+### RefreshToken — REFRESH_TOKEN
 
-Refresh tokens support session renewal, token rotation and session invalidation.
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| RefreshTokenId | int | No | PK |
+| RefreshTokenId | int | No | PK |
+| CreatedAt | datetime2 | No | — |
+| CreatedByIp | nvarchar(45) | Yes | — |
+| ExpiresAt | datetime2 | No | — |
+| ReplacedByTokenHash | nvarchar(128) | Yes | — |
+| RevokedAt | datetime2 | Yes | — |
+| RevokedReason | nvarchar(200) | Yes | — |
+| TokenHash | nvarchar(128) | No | — |
+| UserAgent | nvarchar(300) | Yes | — |
+| UserId | int | No | FK |
 
-### EmailVerificationCode
+### ReturnRecord — RETURN_RECORD
 
-Stores verification-related information used by account verification and authentication recovery workflows.
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| RequestId | int | No | PK / FK |
+| BorrowerConfirmedAt | datetime2 | Yes | — |
+| CompletedAt | datetime2 | Yes | — |
+| DisputeReason | nvarchar(500) | Yes | — |
+| DisputeStatus | nvarchar(20) | No | — |
+| FinalizedByAdminId | int | Yes | FK |
+| OwnerConfirmedAt | datetime2 | Yes | — |
+| ResolutionNote | nvarchar(1000) | Yes | — |
+| ResolvedAt | datetime2 | Yes | — |
+| ResolvedByAdminId | int | Yes | FK |
 
-Verification codes are subject to expiration, validation and attempt restrictions.
+### User — USER
 
-### Notification
-
-| Attribute | Description |
-| --- | --- |
-| RecipientUserId | Notification recipient |
-| SenderUserId | Optional notification sender |
-| NotificationType | Notification classification |
-| Title | Notification title |
-| Message | Notification content |
-| RelatedEntityType | Optional related entity type |
-| RelatedEntityId | Optional related entity identifier |
-| IsRead | Notification read status |
-| ReadAt | Read timestamp |
-| CreatedAt | Creation timestamp |
-
-### BorrowingChat
-
-Stores conversation information associated with a borrowing request.
-
-The entity supports:
-
-- Borrowing conversation association.
-- Administrator review requests.
-- Conversation moderation status.
-- Conversation blocking and deletion.
-
-### ChatMessage
-
-Stores messages associated with a borrowing conversation, including sender information, message content and creation information.
-
-Exact authentication and chat entity column definitions must be synchronized with the EF Core configurations before final approval.
+| Column | SQL type | Nullable | Key |
+| --- | --- | --- | --- |
+| UserId | int | No | PK |
+| UserId | int | No | PK |
+| AuthProvider | nvarchar(20) | No | — |
+| CreatedAt | datetime2 | No | — |
+| DeletedAt | datetime2 | Yes | — |
+| DeletedByUserId | int | Yes | FK |
+| Email | nvarchar(254) | No | — |
+| EmailVerifiedAt | datetime2 | Yes | — |
+| ExternalProviderId | nvarchar(200) | Yes | — |
+| FailedLoginAttempts | int | No | — |
+| FullName | nvarchar(100) | No | — |
+| IsDeleted | bit | No | — |
+| IsEmailVerified | bit | No | — |
+| IsSuspended | bit | No | — |
+| LockoutEnd | datetime2 | Yes | — |
+| PasswordHash | nvarchar(255) | No | — |
+| PhoneNumber | nvarchar(30) | Yes | — |
+| Role | nvarchar(20) | No | — |
+| SecurityStamp | nvarchar(64) | No | — |
+| SuspendedAt | datetime2 | Yes | — |
+| SuspendedByUserId | int | Yes | FK |
+| SuspensionReason | nvarchar(300) | Yes | — |
+| UpdatedAt | datetime2 | Yes | — |
 
 ## 4.3 Database Integrity
 
-The database design requires:
+- Unique indexes: user email, non-null phone number, non-null external provider identity (provider and ID), category name and refresh token hash.
+- Filtered unique index on BORROWING_REQUEST.EquipmentId for Approved and HandedOver statuses.
+- Filtered unique index UX_BORROWING_REQUEST_Pending on EquipmentId and BorrowerId for Pending status.
+- Rowversion concurrency tokens on EQUIPMENT and BORROWING_REQUEST.
+- Check constraints enforce positive requested/approved durations, nonnegative image display order, consistent equipment removal metadata and return dispute text limits.
+- Foreign key deletion is restricted except chat-to-message cascade.
+- Image count limits are not enforced by the reviewed schema.
 
-- Primary keys and foreign key relationships.
-- Unique user identifiers where required.
-- Unique equipment category names.
-- Valid borrowing status transitions.
-- Historical record preservation.
-- Transactional updates to related records.
-- Concurrency protection for critical operations.
-- Prevention of multiple active borrowings for the same equipment.
-
-The intended filtered unique index protects equipment against simultaneous Approved and HandedOver borrowing requests.
-
-The final index definition and concurrency configuration must be verified against the current migrations and remaining BOR-144 corrections.
+These definitions are confirmed in the exported model snapshot. Final migration execution, concurrency behavior and integrated acceptance remain pending.
 
 ## 4.4 Equipment Image Storage Policy
 
@@ -718,7 +836,7 @@ Borrowing chat group membership is restricted to authorized participants.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | /api/database health | Database connectivity and health verification |
+| GET | /api/database-health | Database connectivity and health verification |
 
 ## 5.14 HTTP Status Codes
 

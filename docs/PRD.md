@@ -2,7 +2,7 @@
 
 **TechTalks | Software Engineering Internship — November 2026**
 
-Document type: Team deliverable · Version: 1.2 · Status: Updated draft — Final review pending
+Document type: Team deliverable · Version: 1.3 · Status: Updated draft — Final review pending
 
 ## Document Control
 
@@ -12,7 +12,7 @@ Document type: Team deliverable · Version: 1.2 · Status: Updated draft — Fin
 | Development track | C# / .NET |
 | Team leader | Ahmad Kansour |
 | Team members | Waed Kassem, Mouhamad Hammoud, Mohamad Assaad |
-| PRD version | 1.2 |
+| PRD version | 1.3 |
 | Last updated | 2026-12-12 |
 | Discovery & Validation document | [Borrowly — Project Discovery & Market Validation](https://app.notion.com/p/Borrowly-Project-Discovery-Market-Validation-19caa288b1df83589cbf8160b29c6057?pvs=21) |
 | Review status | Updated draft — Final review pending |
@@ -494,7 +494,7 @@ The following checks supplement the main acceptance test:
 
 ## Submission & Next Steps
 
-This PRD is the updated product requirements baseline for Borrowly. It must be reviewed against the Technical Design Document and the final implementation before project submission.
+This PRD is the updated product requirements baseline for Borrowly. TDD v1.2 maps R1–R5 to technical implementation and verification evidence; the mapping does not constitute final acceptance. It must be reviewed against the Technical Design Document and the final implementation before project submission.
 
 Remaining implementation gaps, scope decisions and acceptance results must be documented before the final review status is changed to Approved.
 
