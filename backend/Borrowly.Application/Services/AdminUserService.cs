@@ -20,6 +20,7 @@ public sealed class AdminUserService : IAdminUserService
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ILogger<AdminUserService> _logger;
     private readonly INotificationService? _notificationService;
+    private readonly IRealtimeSessionRevoker? _sessionRevoker;
 
     public AdminUserService(
         IUserRepository userRepository,
@@ -29,7 +30,8 @@ public sealed class AdminUserService : IAdminUserService
         IUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider,
         ILogger<AdminUserService> logger,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null,
+        IRealtimeSessionRevoker? sessionRevoker = null)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -39,6 +41,7 @@ public sealed class AdminUserService : IAdminUserService
         _dateTimeProvider = dateTimeProvider;
         _logger = logger;
         _notificationService = notificationService;
+        _sessionRevoker = sessionRevoker;
     }
 
     public async Task<AdminDashboardStatsResponse> GetDashboardStatsAsync(CancellationToken ct = default)
@@ -172,6 +175,7 @@ public sealed class AdminUserService : IAdminUserService
         target.UpdateRole(newRole, actingAdmin, now);
         await RevokeAllActiveTokensAsync(target.UserId, now, $"Role changed to {newRole}", ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        _sessionRevoker?.Revoke(target.UserId);
 
         if (_notificationService is not null)
         {
@@ -222,6 +226,7 @@ public sealed class AdminUserService : IAdminUserService
         target.Suspend(actingAdmin, reason);
         await RevokeAllActiveTokensAsync(target.UserId, now, "Account suspended by administrator", ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        _sessionRevoker?.Revoke(target.UserId);
 
         _logger.LogInformation(
             "Admin {AdminId} suspended user {TargetUserId}.",
@@ -288,6 +293,7 @@ public sealed class AdminUserService : IAdminUserService
         target.SoftDelete(actingAdmin, now);
         await RevokeAllActiveTokensAsync(target.UserId, now, "Account removed by administrator", ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        _sessionRevoker?.Revoke(target.UserId);
 
         _logger.LogInformation(
             "Admin {AdminId} soft-deleted user {TargetUserId}.",

@@ -112,6 +112,113 @@ public sealed class BorrowingChatIntegrationTests(BorrowlyWebApplicationFactory 
         Assert.Empty(afterDeleteChat.Messages);
     }
 
+    [Fact]
+    public async Task ConcurrentFirstMessages_AreBothPersisted()
+    {
+        var (owner, borrower, outsider, requestId) =
+            await SetupBorrowingAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+        using var outsiderSession = outsider;
+
+        var route = $"{BorrowingRoute}/{requestId}/chat/messages";
+
+        var responses = await Task.WhenAll(
+            owner.Client.PostAsJsonAsync(route,
+                new { content = "Concurrent owner message" }),
+            borrower.Client.PostAsJsonAsync(route,
+                new { content = "Concurrent borrower message" }));
+
+        Assert.All(responses, response =>
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+
+        var chat = await owner.Client
+            .GetFromJsonAsync<BorrowingChatResponse>(
+                $"{BorrowingRoute}/{requestId}/chat");
+
+        Assert.NotNull(chat);
+        Assert.Equal(2, chat.Messages.Count);
+        Assert.Contains(chat.Messages,
+            m => m.Content == "Concurrent owner message");
+        Assert.Contains(chat.Messages,
+            m => m.Content == "Concurrent borrower message");
+
+        await using var db = factory.CreateDbContext();
+
+        Assert.Equal(1, await db.BorrowingChats
+            .CountAsync(c => c.RequestId == requestId));
+    }
+
+    [Fact]
+    public async Task ChatMessages_RejectRequestsAboveRateLimit()
+    {
+        var (owner, borrower, outsider, requestId) =
+            await SetupBorrowingAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+        using var outsiderSession = outsider;
+
+        var route = $"{BorrowingRoute}/{requestId}/chat/messages";
+
+        for (var i = 0; i < 30; i++)
+        {
+            using var response = await borrower.Client
+                .PostAsJsonAsync(route,
+                    new { content = $"Message {i}" });
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        using var rejected = await borrower.Client
+            .PostAsJsonAsync(route,
+                new { content = "Rate limited message" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests,
+            rejected.StatusCode);
+
+        var (_, code, _) =
+            await BorrowlyWebApplicationFactory.ReadErrorAsync(rejected);
+
+        Assert.Equal("RATE_LIMITED", code);
+    }
+
+    [Fact]
+    public async Task ChatRateLimit_IsIsolatedPerUser()
+    {
+        var (owner, borrower, outsider, requestId) =
+            await SetupBorrowingAsync();
+
+        using var ownerSession = owner;
+        using var borrowerSession = borrower;
+        using var outsiderSession = outsider;
+
+        var route = $"{BorrowingRoute}/{requestId}/chat/messages";
+
+        for (var i = 0; i < 30; i++)
+        {
+            using var response = await borrower.Client
+                .PostAsJsonAsync(route,
+                    new { content = $"Borrower message {i}" });
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        using var rejected = await borrower.Client
+            .PostAsJsonAsync(route,
+                new { content = "Rejected borrower message" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests,
+            rejected.StatusCode);
+
+        using var allowed = await owner.Client
+            .PostAsJsonAsync(route,
+                new { content = "Owner remains unrestricted" });
+
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+    }
+
     private async Task<(Session owner, Session borrower, Session outsider, int requestId)> SetupBorrowingAsync()
     {
         var owner = await StudentAsync("Owner");

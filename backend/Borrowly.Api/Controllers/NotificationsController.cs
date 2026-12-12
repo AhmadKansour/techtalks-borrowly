@@ -1,4 +1,6 @@
 using Borrowly.Application.Common.Exceptions;
+using Borrowly.Api.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Borrowly.Application.Common.Interfaces;
 using Borrowly.Application.DTOs.Notifications;
 using Borrowly.Domain.Enums;
@@ -62,6 +64,16 @@ public sealed class NotificationsController : ControllerBase
         CancellationToken ct)
     {
         var userId = GetRequiredUserId();
+        var limiter = HttpContext.RequestServices
+            .GetRequiredService<MessagingRateLimiter>();
+
+        if (!limiter.TryAcquire(userId, "notification"))
+            return StatusCode(429, new
+            {
+                code = "RATE_LIMITED",
+                message = "Too many notifications. Please try again shortly."
+            });
+
         var created = await _notificationService.SendNotificationAsync(userId, request, ct);
         return Created($"/api/v1/notifications/{created.NotificationId}", created);
     }
@@ -76,6 +88,16 @@ public sealed class NotificationsController : ControllerBase
         CancellationToken ct)
     {
         var adminId = GetRequiredUserId();
+        var limiter = HttpContext.RequestServices
+            .GetRequiredService<MessagingRateLimiter>();
+
+        if (!limiter.TryAcquire(adminId, "broadcast"))
+            return StatusCode(429, new
+            {
+                code = "RATE_LIMITED",
+                message = "Too many broadcasts. Please try again shortly."
+            });
+
         var deliveredCount = await _notificationService.SendBroadcastAsync(adminId, request, ct);
         return Ok(new { deliveredCount });
     }

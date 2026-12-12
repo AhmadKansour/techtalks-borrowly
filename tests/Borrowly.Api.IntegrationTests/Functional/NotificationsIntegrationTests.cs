@@ -131,6 +131,84 @@ public sealed class NotificationsIntegrationTests(BorrowlyWebApplicationFactory 
         Assert.Equal(0, afterUnread!.UnreadCount);
     }
 
+    [Fact]
+    public async Task DirectNotifications_RejectRequestsAboveRateLimit()
+    {
+        using var sender = await StudentAsync("RateSender");
+        using var recipient = await StudentAsync("RateRecipient");
+
+        for (var i = 0; i < 10; i++)
+        {
+            using var response = await sender.Client
+                .PostAsJsonAsync(NotificationsRoute, new
+                {
+                    recipientUserId = recipient.Id,
+                    title = $"Notification {i}",
+                    message = "Rate limit regression test"
+                });
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        using var rejected = await sender.Client
+            .PostAsJsonAsync(NotificationsRoute, new
+            {
+                recipientUserId = recipient.Id,
+                title = "Rejected notification",
+                message = "Should exceed the rate limit"
+            });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests,
+            rejected.StatusCode);
+
+        var (_, code, _) =
+            await BorrowlyWebApplicationFactory.ReadErrorAsync(rejected);
+
+        Assert.Equal("RATE_LIMITED", code);
+    }
+
+    [Fact]
+    public async Task NotificationRateLimit_IsIsolatedPerUser()
+    {
+        using var sender = await StudentAsync("LimitedSender");
+        using var recipient = await StudentAsync("Recipient");
+        using var other = await StudentAsync("OtherSender");
+
+        for (var i = 0; i < 10; i++)
+        {
+            using var response = await sender.Client
+                .PostAsJsonAsync(NotificationsRoute, new
+                {
+                    recipientUserId = recipient.Id,
+                    title = $"Notification {i}",
+                    message = "Rate limit regression test"
+                });
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        using var rejected = await sender.Client
+            .PostAsJsonAsync(NotificationsRoute, new
+            {
+                recipientUserId = recipient.Id,
+                title = "Rejected",
+                message = "Limit reached"
+            });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests,
+            rejected.StatusCode);
+
+        using var allowed = await other.Client
+            .PostAsJsonAsync(NotificationsRoute, new
+            {
+                recipientUserId = recipient.Id,
+                title = "Independent sender",
+                message = "Other users remain unrestricted"
+            });
+
+        Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
+    }
+
     private async Task<Session> StudentAsync(string label)
     {
         using var anonymous = factory.CreateClient();

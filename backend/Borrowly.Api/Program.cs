@@ -38,6 +38,11 @@ builder.Services.AddControllers()
 
 builder.Services.AddSignalR();
 
+builder.Services.AddSingleton<RealtimeSessionRegistry>();
+builder.Services.AddSingleton<MessagingRateLimiter>();
+builder.Services.AddSingleton<IRealtimeSessionRevoker>(
+    sp => sp.GetRequiredService<RealtimeSessionRegistry>());
+
 builder.Services.AddScoped<
     INotificationPublisher,
     SignalRNotificationPublisher>();

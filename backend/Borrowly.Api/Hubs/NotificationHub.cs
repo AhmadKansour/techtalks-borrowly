@@ -1,9 +1,9 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Borrowly.Api.Hubs;
 
 [Authorize]
-public sealed class NotificationHub : Hub
+public sealed class NotificationHub : AuthenticatedHub
 {
 }

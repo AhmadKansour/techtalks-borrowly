@@ -9,6 +9,49 @@ namespace Borrowly.Application.Services;
 
 public sealed class ChatService : IChatService
 {
+    private static readonly SemaphoreSlim[] ChatLocks =
+        Enumerable.Range(0, 256)
+            .Select(_ => new SemaphoreSlim(1, 1))
+            .ToArray();
+
+    private static SemaphoreSlim GetChatLock(int requestId)
+        => ChatLocks[(int)((uint)requestId % (uint)ChatLocks.Length)];
+
+    private static async Task<T> WithChatLockAsync<T>(
+        int requestId,
+        Func<Task<T>> action,
+        CancellationToken ct)
+    {
+        var gate = GetChatLock(requestId);
+        await gate.WaitAsync(ct);
+
+        try
+        {
+            return await action();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static async Task WithChatLockAsync(
+        int requestId,
+        Func<Task> action,
+        CancellationToken ct)
+    {
+        var gate = GetChatLock(requestId);
+        await gate.WaitAsync(ct);
+
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
     private readonly IChatRepository _chatRepository;
     private readonly IBorrowingRepository _borrowingRepository;
     private readonly IUserRepository _userRepository;
@@ -53,7 +96,10 @@ public sealed class ChatService : IChatService
         return MapToResponse(chat, borrowing);
     }
 
-    public async Task<ChatMessageResponse> SendMessageAsync(
+    public Task<ChatMessageResponse> SendMessageAsync(int userId, int requestId, string content, CancellationToken ct = default)
+        => WithChatLockAsync(requestId, () => SendMessageCoreAsync(userId, requestId, content, ct), ct);
+
+    private async Task<ChatMessageResponse> SendMessageCoreAsync(
         int userId,
         int requestId,
         string content,
@@ -109,7 +155,7 @@ public sealed class ChatService : IChatService
                 await _notificationService.NotifySystemAsync(
                 recipientId,
                 NotificationType.DirectMessage,
-                $"New Chat Message ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â {borrowing.Equipment.Title}",
+                $"New Chat Message - {borrowing.Equipment.Title}",
                 $"{sender.FullName}: {(message.Content.Length > 120 ? message.Content[..120] + "..." : message.Content)}",
                 "BorrowingRequest",
                 borrowing.RequestId,
@@ -136,7 +182,10 @@ public sealed class ChatService : IChatService
         };
     }
 
-    public async Task<BorrowingChatResponse> RequestAdminReviewAsync(
+    public Task<BorrowingChatResponse> RequestAdminReviewAsync(int userId, int requestId, string reason, CancellationToken ct = default)
+        => WithChatLockAsync(requestId, () => RequestAdminReviewCoreAsync(userId, requestId, reason, ct), ct);
+
+    private async Task<BorrowingChatResponse> RequestAdminReviewCoreAsync(
         int userId,
         int requestId,
         string reason,
@@ -267,7 +316,10 @@ public sealed class ChatService : IChatService
         return MapToResponse(chat, borrowing);
     }
 
-    public async Task<BorrowingChatResponse> BlockChatByAdminAsync(
+    public Task<BorrowingChatResponse> BlockChatByAdminAsync(int adminId, int requestId, string reason, CancellationToken ct = default)
+        => WithChatLockAsync(requestId, () => BlockChatByAdminCoreAsync(adminId, requestId, reason, ct), ct);
+
+    private async Task<BorrowingChatResponse> BlockChatByAdminCoreAsync(
         int adminId,
         int requestId,
         string reason,
@@ -311,7 +363,10 @@ public sealed class ChatService : IChatService
         return MapToResponse(chat, borrowing);
     }
 
-    public async Task DeleteChatByAdminAsync(int adminId, int requestId, CancellationToken ct = default)
+    public Task DeleteChatByAdminAsync(int adminId, int requestId, CancellationToken ct = default)
+        => WithChatLockAsync(requestId, () => DeleteChatByAdminCoreAsync(adminId, requestId, ct), ct);
+
+    private async Task DeleteChatByAdminCoreAsync(int adminId, int requestId, CancellationToken ct = default)
     {
         await EnsureActiveAdminAsync(adminId, ct);
 

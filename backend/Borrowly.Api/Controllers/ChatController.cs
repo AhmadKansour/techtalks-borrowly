@@ -1,4 +1,6 @@
 using Borrowly.Api.Hubs;
+using Borrowly.Api.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Borrowly.Application.Common.Exceptions;
 using Borrowly.Application.Common.Interfaces;
 using Borrowly.Application.DTOs.Chat;
@@ -49,6 +51,16 @@ public sealed class ChatController : ControllerBase
         CancellationToken ct)
     {
         var userId = GetRequiredUserId();
+        var limiter = HttpContext.RequestServices
+            .GetRequiredService<MessagingRateLimiter>();
+
+        if (!limiter.TryAcquire(userId, "chat"))
+            return StatusCode(429, new
+            {
+                code = "RATE_LIMITED",
+                message = "Too many messages. Please try again shortly."
+            });
+
         var message = await _chatService.SendMessageAsync(userId, requestId, request.Content, ct);
 
         await _hubContext.Clients
@@ -69,6 +81,16 @@ public sealed class ChatController : ControllerBase
         CancellationToken ct)
     {
         var userId = GetRequiredUserId();
+        var limiter = HttpContext.RequestServices
+            .GetRequiredService<MessagingRateLimiter>();
+
+        if (!limiter.TryAcquire(userId, "review"))
+            return StatusCode(429, new
+            {
+                code = "RATE_LIMITED",
+                message = "Too many review requests. Please try again shortly."
+            });
+
         var updated = await _chatService.RequestAdminReviewAsync(userId, requestId, request.Reason, ct);
 
         await _hubContext.Clients
