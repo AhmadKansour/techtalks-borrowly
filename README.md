@@ -94,7 +94,7 @@ techtalks-borrowly/
 ### Remaining Verification and Final Delivery
 
 - Final confirmation of Google OAuth verification evidence.
-- Full Docker Compose runtime verification.
+- Standard clean Docker Compose build and dedicated migration container verification.
 - Targeted equipment editing and removal manual verification.
 - Concurrent equipment removal versus borrowing approval hardening.
 - Final security and authorization review.
@@ -416,11 +416,32 @@ Demo account seeding is disabled by default in Docker.
 ### Current Docker Verification Status
 
 Docker Engine availability and Compose configuration validation
-have been confirmed. Image builds encountered network timeouts
-and npm ECONNRESET errors.
+have been confirmed.
 
-Complete container startup, database initialization, service
-communication and persistence verification remain pending.
+Standard image builds encountered network timeouts and npm
+ECONNRESET errors. Runtime verification continued using cached
+container images, locally available dependencies and a locally
+published backend.
+
+Verified results:
+
+- SQL Server, backend and frontend container startup.
+- Eight database migrations applied to a fresh Docker database
+  using the host EF Core CLI.
+- Ten seeded equipment categories and twelve application tables.
+- Frontend-backend communication: 6/6 checks passed.
+- Complete borrowing workflow and persistence: 23/23 checks passed.
+- Database records preserved after container recreation.
+- Notification navigation correction: 12 automated regression
+  tests and 8 manual Docker checks passed.
+- Frontend automated tests: 178/178 passed.
+
+The standard clean image build and dedicated migration container
+remain unverified. The offline runtime verification does not
+replace clean-build acceptance.
+
+See [Docker Runtime Verification](docs/DOCKER_RUNTIME_VERIFICATION.md)
+for the verification procedure, evidence and limitations.
 
 ## Equipment API
 
@@ -601,14 +622,20 @@ PR #17 was merged into main at commit `1fce383`.
 | --- | --- |
 | Backend full automated test run | 302/302 passed |
 | Targeted backend regression tests | 10/10 passed |
-| Frontend automated tests | 166/166 passed |
+| Frontend automated tests | 178/178 passed |
 | Frontend ESLint | Passed |
 | Frontend production build | Passed |
 | Backend Release build | Passed with two existing analyzer warnings |
 | Real-time notification manual checks | 7/7 passed |
 | Chat and authorization manual checks | 10/10 passed |
 | Real-time runtime verification | 13/13 passed |
-| Full Docker runtime verification | Blocked by network connectivity |
+| Docker runtime using offline images | Passed |
+| Docker frontend-backend communication | 6/6 passed |
+| Docker borrowing workflow and persistence | 23/23 passed |
+| Notification navigation regression tests | 12/12 passed |
+| Docker notification navigation checks | 8/8 passed |
+| Standard clean Docker Compose build | Blocked by network connectivity |
+| Dedicated migration container | Not verified |
 | Final integrated acceptance testing | Pending |
 
 The targeted regression run includes five newly added tests.
@@ -679,6 +706,7 @@ or private credentials.
 - [Notifications](docs/NOTIFICATIONS.md)
 - [Borrowing Chat](docs/CHAT.md)
 - [Final Verification Report](docs/FINAL_VERIFICATION_REPORT.md)
+- [Docker Runtime Verification](docs/DOCKER_RUNTIME_VERIFICATION.md)
 
 ## Project Management
 
