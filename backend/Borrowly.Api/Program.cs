@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Borrowly.Api.Configuration;
+using Borrowly.Api.Hubs;
 using Borrowly.Api.Middleware;
 using Borrowly.Api.Services;
 using Borrowly.Application.Common.Interfaces;
@@ -35,6 +36,17 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+builder.Services.AddSignalR();
+
+builder.Services.AddSingleton<RealtimeSessionRegistry>();
+builder.Services.AddSingleton<MessagingRateLimiter>();
+builder.Services.AddSingleton<IRealtimeSessionRevoker>(
+    sp => sp.GetRequiredService<RealtimeSessionRegistry>());
+
+builder.Services.AddScoped<
+    INotificationPublisher,
+    SignalRNotificationPublisher>();
+
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<
@@ -57,7 +69,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .AllowCredentials();
     });
 });
 
@@ -133,6 +146,16 @@ builder.Services
 
         options.Events = new JwtBearerEvents
         {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            },
             OnTokenValidated = async context =>
             {
                 var userIdRaw = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -217,6 +240,34 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat", options =>
+{
+    options.CloseOnAuthenticationExpiration = true;
+});
+
+app.MapHub<NotificationHub>(
+    "/hubs/notifications",
+    options =>
+    {
+        options.CloseOnAuthenticationExpiration = true;
+    });
+
+if (!EF.IsDesignTime && app.Environment.IsDevelopment())
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<BorrowlyDbContext>();
+        if (db.Database.IsRelational())
+        {
+            await db.Database.MigrateAsync();
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Skipped automatic database migration on startup.");
+    }
+}
 
 if (!EF.IsDesignTime &&
     app.Environment.IsDevelopment() &&

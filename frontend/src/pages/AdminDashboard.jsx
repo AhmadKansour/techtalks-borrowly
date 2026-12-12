@@ -7,6 +7,12 @@ import {
   getAdminDisputes,
   resolveAdminDispute,
 } from "../services/borrowing";
+import {
+  blockAdminChat,
+  deleteAdminChat,
+  getAdminFlaggedChat,
+  getAdminFlaggedChats,
+} from "../services/chat";
 
 export default function AdminDashboard() {
   const { user: currentUser } = useAuth();
@@ -19,6 +25,11 @@ export default function AdminDashboard() {
   const [disputeTarget, setDisputeTarget] = useState(null);
   const [resolutionNote, setResolutionNote] = useState("");
   const [finalizeOnResolve, setFinalizeOnResolve] = useState(true);
+  const [flaggedChats, setFlaggedChats] = useState([]);
+  const [chatsLoading, setChatsLoading] = useState(false);
+  const [chatTranscript, setChatTranscript] = useState(null);
+  const [blockChatTarget, setBlockChatTarget] = useState(null);
+  const [blockChatReason, setBlockChatReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ type: "", text: "" });
 
@@ -141,6 +152,101 @@ export default function AdminDashboard() {
       active = false;
     };
   }, [activeTab]);
+
+  const loadFlaggedChats = useCallback(async () => {
+    setChatsLoading(true);
+    try {
+      const data = await getAdminFlaggedChats();
+      setFlaggedChats(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: extractApiError(err, "Failed to load flagged chats.").message,
+      });
+    } finally {
+      setChatsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "chats") return;
+    let active = true;
+
+    getAdminFlaggedChats()
+      .then((data) => {
+        if (active) setFlaggedChats(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) {
+          setFeedback({
+            type: "error",
+            text: extractApiError(err, "Failed to load flagged chats.").message,
+          });
+        }
+      })
+      .finally(() => {
+        if (active) setChatsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  async function handleViewFlaggedChat(requestId) {
+    try {
+      const data = await getAdminFlaggedChat(requestId);
+      setChatTranscript(data);
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: extractApiError(err, "Unable to load chat transcript.").message,
+      });
+    }
+  }
+
+  async function handleBlockChat(e) {
+    e.preventDefault();
+    if (!blockChatTarget || !blockChatReason.trim()) return;
+    setModalError("");
+    setModalBusy(true);
+    try {
+      const updated = await blockAdminChat(blockChatTarget.requestId, blockChatReason.trim());
+      setFlaggedChats((prev) =>
+        prev.map((c) =>
+          c.requestId === updated.requestId
+            ? { ...c, isBlocked: updated.isBlocked, blockReason: updated.blockReason }
+            : c
+        )
+      );
+      if (chatTranscript?.requestId === updated.requestId) {
+        setChatTranscript(updated);
+      }
+      setBlockChatTarget(null);
+      setBlockChatReason("");
+      setFeedback({ type: "success", text: "Chat stopped and participants notified." });
+    } catch (err) {
+      setModalError(extractApiError(err, "Unable to stop chat.").message);
+    } finally {
+      setModalBusy(false);
+    }
+  }
+
+  async function handleDeleteChat(requestId) {
+    try {
+      await deleteAdminChat(requestId);
+      setFlaggedChats((prev) => prev.filter((c) => c.requestId !== requestId));
+      if (chatTranscript?.requestId === requestId) {
+        setChatTranscript(null);
+      }
+      setFeedback({ type: "success", text: "Chat deleted." });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: extractApiError(err, "Unable to delete chat.").message,
+      });
+    }
+  }
 
   async function handleResolveDispute(e) {
     e.preventDefault();
@@ -394,6 +500,19 @@ export default function AdminDashboard() {
             }}
           >
             Return Disputes
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "chats"}
+            className={activeTab === "chats" ? "btn-primary" : "btn-outline"}
+            onClick={() => {
+              if (activeTab === "chats") return;
+              setChatsLoading(true);
+              setActiveTab("chats");
+            }}
+          >
+            Chat Moderation
           </button>
         </div>
 
@@ -680,6 +799,92 @@ export default function AdminDashboard() {
             )}
           </section>
         )}
+
+        {activeTab === "chats" && (
+          <section className="panel-card" aria-label="Chat moderation">
+            <div className="toolbar">
+              <div>
+                <h2>Flagged Chats</h2>
+                <small className="muted-text">
+                  Only chats where a participant requested administrator review are visible here.
+                </small>
+              </div>
+              <button type="button" className="btn-outline" onClick={loadFlaggedChats} disabled={chatsLoading}>
+                {chatsLoading ? "Refreshing..." : "Refresh"}
+              </button>
+            </div>
+
+            {chatsLoading ? (
+              <p role="status">Loading flagged chats...</p>
+            ) : flaggedChats.length === 0 ? (
+              <p className="muted-text">No chats have been flagged for review.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Request</th>
+                      <th>Equipment</th>
+                      <th>Participants</th>
+                      <th>Review Reason</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {flaggedChats.map((c) => (
+                      <tr key={c.requestId}>
+                        <td>#{c.requestId}</td>
+                        <td>{c.equipmentTitle}</td>
+                        <td>
+                          <div>{c.borrowerName}</div>
+                          <small className="muted-text">Owner: {c.ownerName}</small>
+                        </td>
+                        <td>{c.adminReviewReason}</td>
+                        <td>
+                          <span className={`status-badge ${c.isBlocked ? "status-suspended" : "status-active"}`}>
+                            {c.isBlocked ? "Stopped" : "Active"}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="table-actions">
+                            <button
+                              type="button"
+                              className="action-btn"
+                              onClick={() => handleViewFlaggedChat(c.requestId)}
+                            >
+                              View Chat
+                            </button>
+                            {!c.isBlocked && (
+                              <button
+                                type="button"
+                                className="action-btn action-danger"
+                                onClick={() => {
+                                  setModalError("");
+                                  setBlockChatReason("");
+                                  setBlockChatTarget(c);
+                                }}
+                              >
+                                Stop Chat
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="action-btn action-danger"
+                              onClick={() => handleDeleteChat(c.requestId)}
+                            >
+                              Delete Chat
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       {createOpen && (
@@ -920,6 +1125,80 @@ export default function AdminDashboard() {
                 </button>
                 <button type="submit" className="btn-primary" disabled={modalBusy || !resolutionNote.trim()}>
                   {modalBusy ? "Saving..." : "Submit Resolution"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {chatTranscript && (
+        <div className="modal-overlay" onClick={() => setChatTranscript(null)}>
+          <div className="modal-card chat-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="chat-modal-header">
+              <div>
+                <h3>Chat Transcript — {chatTranscript.equipmentTitle}</h3>
+                <small className="muted-text">
+                  {chatTranscript.borrowerName} ↔ {chatTranscript.ownerName}
+                </small>
+              </div>
+              <button type="button" className="btn-outline" onClick={() => setChatTranscript(null)}>
+                Close
+              </button>
+            </div>
+            <div className="chat-status-banner review">
+              <strong>Review Reason:</strong> {chatTranscript.adminReviewReason}
+            </div>
+            {chatTranscript.isBlocked && (
+              <div className="chat-status-banner blocked">
+                <strong>Stopped:</strong> {chatTranscript.blockReason}
+              </div>
+            )}
+            <div className="chat-messages">
+              {chatTranscript.messages?.length === 0 ? (
+                <p className="muted-text">No messages in this chat.</p>
+              ) : (
+                chatTranscript.messages?.map((m) => (
+                  <div key={m.chatMessageId} className="chat-bubble theirs">
+                    <div className="chat-bubble-meta">
+                      <strong>{m.senderName}</strong>
+                      <span>{new Date(m.sentAt).toLocaleString()}</span>
+                    </div>
+                    <p>{m.content}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {blockChatTarget && (
+        <div className="modal-overlay" onClick={() => setBlockChatTarget(null)}>
+          <div className="modal-card" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>Stop Chat — Request #{blockChatTarget.requestId}</h3>
+            <p className="muted-text">
+              Participants will no longer be able to send messages in this borrowing chat.
+            </p>
+            <form className="panel-form" onSubmit={handleBlockChat}>
+              <div className="form-field">
+                <label htmlFor="blockChatReasonInput">Reason for stopping chat</label>
+                <textarea
+                  id="blockChatReasonInput"
+                  rows={3}
+                  required
+                  maxLength={500}
+                  value={blockChatReason}
+                  onChange={(e) => setBlockChatReason(e.target.value)}
+                />
+              </div>
+              {modalError && <p className="alert-banner alert-error">{modalError}</p>}
+              <div className="modal-actions">
+                <button type="button" className="btn-outline" onClick={() => setBlockChatTarget(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-danger" disabled={modalBusy || !blockChatReason.trim()}>
+                  {modalBusy ? "Stopping..." : "Confirm Stop Chat"}
                 </button>
               </div>
             </form>

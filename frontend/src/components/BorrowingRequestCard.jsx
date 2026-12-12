@@ -31,6 +31,7 @@ export default function BorrowingRequestCard({
   onConfirmHandover,
   onConfirmReturn,
   onOpenDispute,
+  onOpenChat,
 }) {
   const isIncoming = direction === "incoming";
   const canDecide = isIncoming && request.status === "Pending";
@@ -150,12 +151,24 @@ export default function BorrowingRequestCard({
         </div>
       </dl>
 
-      <Link
-        to={`/equipment/${request.equipmentId}`}
-        className="equipment-secondary-button borrowing-card-link"
-      >
-        View Equipment
-      </Link>
+      <div className="borrowing-decision-actions">
+        <Link
+          to={`/equipment/${request.equipmentId}`}
+          className="equipment-secondary-button borrowing-card-link"
+        >
+          View Equipment
+        </Link>
+
+        {typeof onOpenChat === "function" && (
+          <button
+            type="button"
+            className="equipment-secondary-button"
+            onClick={() => onOpenChat(request.requestId)}
+          >
+            Open Chat
+          </button>
+        )}
+      </div>
 
       {canCancel && (
         <div className="borrowing-decision-actions">

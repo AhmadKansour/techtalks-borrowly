@@ -31,6 +31,14 @@ public class BorrowlyDbContext : DbContext
 
     public DbSet<EmailVerificationCode> EmailVerificationCodes => Set<EmailVerificationCode>();
 
+    // Local Notifications
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    // Borrowing Chat & Moderation
+    public DbSet<BorrowingChat> BorrowingChats => Set<BorrowingChat>();
+
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

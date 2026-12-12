@@ -8,6 +8,7 @@ import OutgoingRequests from "./pages/OutgoingRequests";
 import IncomingRequests from "./pages/IncomingRequests";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
+import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import VerifyEmail from "./pages/VerifyEmail";
 
@@ -44,6 +45,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <Notifications />
               </ProtectedRoute>
             }
           />
