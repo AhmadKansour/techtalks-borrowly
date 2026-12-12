@@ -116,3 +116,63 @@ describe("Notifications page", () => {
     expect(screen.getByText("Notification sent.")).toBeInTheDocument();
   });
 });
+
+describe("Borrowing notification navigation", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    ["BorrowingRequested", "incoming", "/borrowing/incoming"],
+    ["BorrowingApproved", "outgoing", "/borrowing/outgoing"],
+    ["BorrowingRejected", "outgoing", "/borrowing/outgoing"],
+    ["BorrowingCancelled", "incoming", "/borrowing/incoming"],
+    ["HandoverConfirmed", "incoming", "/borrowing/incoming"],
+    ["HandoverConfirmed", "outgoing", "/borrowing/outgoing"],
+    ["ReturnConfirmed", "incoming", "/borrowing/incoming"],
+    ["ReturnConfirmed", "outgoing", "/borrowing/outgoing"],
+    ["DirectMessage", "incoming", "/borrowing/incoming"],
+    ["DirectMessage", "outgoing", "/borrowing/outgoing"],
+    ["DisputeResolved", "incoming", "/borrowing/incoming"],
+    ["DisputeResolved", "outgoing", "/borrowing/outgoing"],
+  ])("routes %s for %s requests correctly", async (type, direction, expectedRoute) => {
+    api.get.mockImplementation(async (url) => {
+      if (url === "/v1/notifications") {
+        return {
+          data: {
+            unreadCount: 0,
+            items: [{
+              notificationId: 1,
+              type,
+              title: "Borrowing activity",
+              message: "Test notification",
+              senderName: "Test User",
+              relatedEntityType: "BorrowingRequest",
+              relatedEntityId: 9,
+              isRead: true,
+              createdAt: "2026-12-12T10:00:00Z",
+            }],
+          },
+        };
+      }
+
+      if (url === `/v1/borrowing-requests/${direction}`) {
+        return { data: [{ requestId: 9 }] };
+      }
+
+      return { data: [] };
+    });
+
+    render(
+      <MemoryRouter>
+        <Notifications />
+      </MemoryRouter>
+    );
+
+    const link = await screen.findByRole("link", {
+      name: "View Requests",
+    });
+
+    expect(link).toHaveAttribute("href", expectedRoute);
+  });
+});
