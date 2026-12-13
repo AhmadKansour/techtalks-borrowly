@@ -384,3 +384,39 @@ were successfully verified.
 
 The independent original Dockerfile build remains an
 explicit verification exception.
+
+## Independent Docker Build Verification - Final Resolution
+
+Date: 13 December 2026
+
+The previously documented independent Dockerfile build
+verification exception has been resolved through GitHub Actions.
+
+Evidence:
+
+- Docker Compose CI #80 on main, commit 1fce383: Passed.
+- Original backend, frontend and migration Dockerfiles:
+  All three images successfully built.
+- Pull request #18, delivery commit 5e90355:
+  All three CI checks passed.
+- Backend Build and Test: Passed.
+- Frontend Lint and Build: Passed.
+- Docker Compose Validate and Build: Passed.
+- Merge conflicts: None.
+
+Pull request:
+https://github.com/AhmadKansour/techtalks-borrowly/pull/18
+
+Combined with successful local Docker runtime verification,
+485 passing automated tests and 37 passing manual Docker
+acceptance checks, the Docker build and runtime verification
+requirements have been satisfied.
+
+The original local online build remains unverified due to
+registry connectivity issues, but independent CI builds
+have successfully verified the original Dockerfiles.
+
+Dependency vulnerability warnings identified in CI remain
+subject to assessment under BOR-155.
+
+BOR-166 and BOR-165 are ready for closure.
