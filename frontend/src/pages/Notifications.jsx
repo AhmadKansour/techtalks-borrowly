@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  getIncomingBorrowingRequests,
+  getOutgoingBorrowingRequests,
+} from "../services/borrowing";
 import AppNavbar from "../components/AppNavbar";
 import { useAuth } from "../context/AuthContext";
 import { extractApiError } from "../services/api";
@@ -16,6 +20,7 @@ export default function Notifications() {
   const { isAdmin } = useAuth();
 
   const [notifications, setNotifications] = useState([]);
+  const [requestRoutes, setRequestRoutes] = useState({});
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -114,6 +119,41 @@ export default function Notifications() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (isAdmin) return;
+
+    let active = true;
+
+    async function loadRequestRoutes() {
+      const [incoming, outgoing] = await Promise.allSettled([
+        getIncomingBorrowingRequests(),
+        getOutgoingBorrowingRequests(),
+      ]);
+
+      const routes = {};
+
+      if (incoming.status === "fulfilled" && Array.isArray(incoming.value)) {
+        for (const request of incoming.value) {
+          routes[request.requestId] = "/borrowing/incoming";
+        }
+      }
+
+      if (outgoing.status === "fulfilled" && Array.isArray(outgoing.value)) {
+        for (const request of outgoing.value) {
+          routes[request.requestId] = "/borrowing/outgoing";
+        }
+      }
+
+      if (active) setRequestRoutes(routes);
+    }
+
+    loadRequestRoutes();
+
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, notifications]);
 
   async function handleSendSubmit(e) {
     e.preventDefault();
@@ -241,8 +281,8 @@ export default function Notifications() {
                     <div className="notification-item-footer">
                       <small className="muted-text">From: {n.senderName}</small>
                       <div className="table-actions">
-                        {n.relatedEntityType === "BorrowingRequest" && !isAdmin && (
-                          <Link to="/borrowing/outgoing" className="action-btn">
+                        {n.relatedEntityType === "BorrowingRequest" && !isAdmin && requestRoutes[n.relatedEntityId] && (
+                          <Link to={requestRoutes[n.relatedEntityId]} className="action-btn">
                             View Requests
                           </Link>
                         )}
