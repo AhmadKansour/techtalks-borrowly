@@ -188,3 +188,108 @@ workflow and additional notification and chat capabilities.
 
 Final project acceptance remains pending until outstanding
 verification activities and scope decisions are completed.
+
+## Final Docker Verification Addendum
+
+### Verification Date: 13 December 2026
+
+### Standard Docker Compose Runtime
+
+The original Docker Compose configuration was successfully
+started using locally prepared images.
+
+- SQL Server: Running and healthy.
+- Migration container: Completed with exit code 0.
+- Backend: Running on port 8080.
+- Frontend: Running on port 5173.
+- Migration dependency and startup sequence: Passed.
+- Database health endpoint: Connected to BorrowlyDb.
+- Authentication providers endpoint: Responding successfully.
+- Frontend HTTP response: 200.
+- Existing SQL Server volume preserved.
+
+### Dedicated Database Migration Verification
+
+A dedicated Linux migration container successfully migrated
+a separate fresh SQL Server verification database.
+
+- Applied migrations: 8.
+- Seeded categories: 10.
+- Application tables: 12.
+- Migration exit code: 0.
+- Existing BorrowlyDb preserved.
+
+### Clean Frontend Verification
+
+Fresh frontend source was copied into an isolated Linux
+container without existing node_modules or build artifacts.
+
+- npm ci --offline: Passed.
+- Installed packages: 252.
+- Production build: Passed.
+- ESLint: Passed.
+- Test files: 15/15 passed.
+- Tests: 178/178 passed.
+
+### Clean Backend Verification
+
+Fresh backend source was copied into an isolated Linux
+container without existing bin or obj directories.
+
+- .NET SDK: 10.0.404.
+- EF Core CLI: 10.0.14.
+- NuGet restoration: 8 projects restored.
+- Release build: Passed.
+- Compilation errors: 0.
+- Compilation warnings: 2 existing xUnit2031 warnings.
+- Release build duration: 13.19 seconds.
+- Linux backend publish: Passed.
+- Published DLL, dependency and runtime files: Verified.
+
+### Complete Automated Regression Results
+
+| Test Project | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Domain | 146 | 0 | 0 |
+| Application | 10 | 0 | 0 |
+| Infrastructure | 15 | 0 | 0 |
+| API Integration | 136 | 0 | 0 |
+| Frontend | 178 | 0 | 0 |
+| Total | 485 | 0 | 0 |
+
+All backend and frontend automated tests passed inside
+Linux Docker containers.
+
+### Manual Runtime Acceptance
+
+- Borrowing workflow and persistence: 23/23 passed.
+- Notification navigation regression: 8/8 passed.
+- Container health and frontend-backend communication:
+  6/6 passed.
+
+### Verification Limitations
+
+- Original Dockerfile builds were attempted but interrupted
+  by external registry connectivity and dependency
+  download failures.
+- Essential build operations were subsequently verified
+  using cached dependencies and fresh source files.
+- Standard Docker Compose orchestration was verified using
+  locally prepared images.
+- Independent builds of the original unmodified Dockerfiles
+  remain unverified.
+- NuGet auditing was disabled during offline restoration.
+- Google OAuth was disabled in this Docker configuration.
+- ASP.NET Data Protection keys are not configured for
+  persistent encrypted storage in this development setup.
+
+### Final Conclusion
+
+Docker runtime acceptance, database migration, category
+seeding, application connectivity, borrowing workflow,
+database persistence, clean frontend installation,
+Linux backend publishing and automated regression testing
+were successfully verified.
+
+The independent original Dockerfile build remains an
+explicit verification exception.
