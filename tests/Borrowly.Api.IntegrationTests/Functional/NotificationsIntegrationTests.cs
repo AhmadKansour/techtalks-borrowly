@@ -81,6 +81,15 @@ public sealed class NotificationsIntegrationTests(BorrowlyWebApplicationFactory 
         var outsiderRead = await outsider.Client.PostAsync($"{NotificationsRoute}/{sent.NotificationId}/read", null);
         Assert.Equal(HttpStatusCode.Forbidden, outsiderRead.StatusCode);
 
+        var spoofedInbox = await outsider.Client.GetFromJsonAsync<NotificationListResponse>(
+            $"{NotificationsRoute}?userId={recipient.Id}&unreadOnly=true");
+        Assert.Empty(spoofedInbox!.Items);
+        var bulk = await outsider.Client.PostAsync($"{NotificationsRoute}/read-all?userId={recipient.Id}", null);
+        Assert.Equal(HttpStatusCode.OK, bulk.StatusCode);
+        var remaining = await recipient.Client.GetFromJsonAsync<NotificationListResponse>(
+            $"{NotificationsRoute}?unreadOnly=true");
+        Assert.Contains(remaining!.Items, item => item.NotificationId == sent.NotificationId && !item.IsRead);
+
         // Recipient marks as read -> unread count drops to 0
         var markResp = await recipient.Client.PostAsync($"{NotificationsRoute}/{sent.NotificationId}/read", null);
         Assert.Equal(HttpStatusCode.OK, markResp.StatusCode);

@@ -37,6 +37,11 @@ public sealed class AuthorizationAndAdminIntegrationTests
         Assert.Equal(HttpStatusCode.OK, (await studentClient.GetAsync("/api/profile")).StatusCode);
 
         // Student is forbidden from ALL Admin endpoints
+        foreach (var route in new[] { "/api/admin/chats", "/api/admin/chats/1", "/api/admin/disputes" })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync(route)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await studentClient.GetAsync(route)).StatusCode);
+        }
         Assert.Equal(HttpStatusCode.Forbidden, (await studentClient.GetAsync("/api/admin/dashboard")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await studentClient.GetAsync("/api/admin/users")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await studentClient.PostAsJsonAsync("/api/admin/users", new
