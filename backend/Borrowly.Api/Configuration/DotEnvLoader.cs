@@ -35,7 +35,9 @@ public static class DotEnvLoader
 
     public static void Configure(WebApplicationBuilder builder)
     {
-        var envFile = FindDotEnvFile(builder.Environment.ContentRootPath);
+        var envFile = builder.Environment.IsDevelopment()
+            ? FindDotEnvFile(builder.Environment.ContentRootPath)
+            : null;
         if (envFile is not null)
         {
             LoadFileIntoProcessEnvironment(envFile);

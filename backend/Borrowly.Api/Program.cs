@@ -59,9 +59,9 @@ builder.Services.AddOpenApi(options =>
 var configuredOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-var allowedOrigins = configuredOrigins.Length > 0
-    ? configuredOrigins
-    : ["http://localhost:5173", "https://localhost:5173"];
+var allowedOrigins = configuredOrigins.Length == 0 && builder.Environment.IsDevelopment()
+    ? new[] { "http://localhost:5173", "https://localhost:5173" }
+    : configuredOrigins;
 
 builder.Services.AddCors(options =>
 {
